@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+@keyframes toastProgress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+@keyframes nudgeRight {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes bellShake {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  10% {
+    transform: rotate(14deg);
+  }
+  20% {
+    transform: rotate(-14deg);
+  }
+  30% {
+    transform: rotate(10deg);
+  }
+  40% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+  70% {
+    transform: rotate(0deg);
+  }
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-slate-200: #cbd5e1;
+}
+
+@layer base {
+  :root {
+    --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-display: "DM Sans", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f1f5f9;
+    color: #0f172a;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .dark body {
+    background-color: #020617;
+    color: #f1f5f9;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+@media print {
+  @page {
+    margin: 8mm;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    min-width: 0 !important;
+    padding: 0;
+    margin: 0;
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+
+  /* Multi-page A4 print mode for Pharmacy Audit Report */
+  body.audit-printing * {
+    visibility: visible !important;
+  }
+  body.audit-printing aside,
+  body.audit-printing header,
+  body.audit-printing .print\:hidden {
+    display: none !important;
+  }
+  body.audit-printing main {
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+  body.audit-printing .audit-report-root {
+    width: 100% !important;
+    max-width: none !important;
+    font-size: 9.5px !important;
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+  body.audit-printing .audit-section {
+    break-inside: auto;
+    border-color: #94a3b8 !important;
+    box-shadow: none !important;
+    margin-bottom: 12px !important;
+  }
+  body.audit-printing .audit-section > div {
+    overflow: visible !important;
+  }
+  body.audit-printing .audit-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+  body.audit-printing table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+  }
+  body.audit-printing thead {
+    display: table-header-group !important;
+  }
+  body.audit-printing tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  body.audit-printing th,
+  body.audit-printing td {
+    font-size: 8.5px !important;
+    padding: 3px 4px !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+  }
+  body.audit-printing input,
+  body.audit-printing select {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    font-size: 8.5px !important;
+    height: auto !important;
+    appearance: none !important;
+  }
+  body.audit-printing .audit-signoff {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-top: 16px !important;
+  }
+}
