@@ -470,9 +470,13 @@ export async function fetchStoreSettings() {
       phoneNumber: string | null;
       address: string | null;
       business_category_id: number;
+      app_mode?: 'pharmacy' | 'hospital';
+      enabled_modules?: Record<string, boolean> | null;
       tax_name: string | null;
       tax_no: string | null;
+      dl_number?: string | null;
     };
+    business_settings?: Record<string, unknown>;
     categories: { id: number; name: string }[];
     invoice_size: 'a4' | '3_inch_80mm';
     product_settings: Record<string, boolean | string>;

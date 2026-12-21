@@ -109,6 +109,8 @@ export interface BusinessInvoiceInfo {
   phoneNumber?: string | null;
   tax_name?: string | null;
   tax_no?: string | null;
+  dl_number?: string | null;
+  app_mode?: 'pharmacy' | 'hospital';
   pictureUrl?: string | null;
 }
 

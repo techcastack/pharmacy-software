@@ -145,7 +145,7 @@ export function TaxInvoiceModal({
   const companyPhone = business?.phoneNumber || '';
   const companyEmail = businessSettings?.email || '';
   const gstNo = business?.tax_no || '-';
-  const dlNo = businessSettings?.dl_no || '-';
+  const dlNo = business?.dl_number || businessSettings?.dl_no || '-';
   const logoPath = businessSettings?.invoice_logo || business?.pictureUrl || null;
   const logoSrc = assetUrl(logoPath);
 

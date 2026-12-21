@@ -48,7 +48,8 @@ export interface NavItem {
   icon: LucideIcon;
   badge?: string;
   moduleKey?: string;
-  children?: { label: string; to: string; moduleKey?: string }[];
+  mode?: 'both' | 'hospital';
+  children?: { label: string; to: string; moduleKey?: string; mode?: 'both' | 'hospital' }[];
 }
 
 export const ADMIN_NAV: NavItem[] = [
@@ -211,9 +212,11 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
   const qc = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user, isAdmin, canAccessBusiness, logout, isLoggingOut } = useAuth();
-  const visibleNavItems = navItems.filter(
-    (item) => !item.moduleKey || canAccessBusiness(item.moduleKey, 'read'),
-  );
+  const isHospitalMode = user?.business?.app_mode === 'hospital';
+  const visibleNavItems = navItems.filter((item) => {
+    if (item.mode === 'hospital' && !isHospitalMode) return false;
+    return !item.moduleKey || canAccessBusiness(item.moduleKey, 'read');
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
@@ -310,7 +313,9 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const visibleChildren = item.children?.filter(
-              (c) => !c.moduleKey || canAccessBusiness(c.moduleKey, 'read'),
+              (c) =>
+                (c.mode !== 'hospital' || isHospitalMode) &&
+                (!c.moduleKey || canAccessBusiness(c.moduleKey, 'read')),
             );
             const hasChildren = Boolean(visibleChildren && visibleChildren.length > 0);
             const childActive = Boolean(

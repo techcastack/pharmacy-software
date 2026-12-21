@@ -1,9 +1,14 @@
 export type UserRole = 'superadmin' | 'admin' | 'manager' | 'shop-owner' | 'staff' | string;
 
+export type AppMode = 'pharmacy' | 'hospital';
+
 export interface BusinessSummary {
   id: number;
   companyName: string;
   will_expire: string | null;
+  app_mode?: AppMode;
+  enabled_modules?: Record<string, boolean> | null;
+  dl_number?: string | null;
 }
 
 export interface AuthUser {

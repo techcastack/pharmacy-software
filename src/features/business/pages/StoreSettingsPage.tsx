@@ -120,6 +120,8 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
   const [phoneNumber, setPhoneNumber] = useState('');
   const [address, setAddress] = useState('');
   const [catId, setCatId] = useState<number>(1);
+  const [appMode, setAppMode] = useState<'pharmacy' | 'hospital'>('pharmacy');
+  const [dlNumber, setDlNumber] = useState('');
   const [taxName, setTaxName] = useState('');
   const [taxNo, setTaxNo] = useState('');
   const [email, setEmail] = useState('');
@@ -137,6 +139,7 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
       setPhoneNumber(b.phoneNumber ?? '');
       setAddress(b.address ?? '');
       setCatId(b.business_category_id);
+      setAppMode(b.app_mode === 'hospital' ? 'hospital' : 'pharmacy');
       setTaxName(b.tax_name ?? '');
       setTaxNo(b.tax_no ?? '');
       const bExtra = b as Record<string, unknown>;
@@ -145,6 +148,7 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
         | undefined;
       const val = (settingsQuery.data as { business_settings?: Record<string, unknown> } | undefined)
         ?.business_settings ?? settingVal?.value ?? {};
+      setDlNumber(String(b.dl_number ?? val.dl_no ?? ''));
       setEmail(String(bExtra.email ?? val.email ?? ''));
       setSaleRoundingOption(String(bExtra.sale_rounding_option ?? val.sale_rounding_option ?? 'none'));
       setInvoiceNote(String(bExtra.invoice_note ?? val.invoice_note ?? ''));
@@ -177,8 +181,10 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
         phoneNumber: phoneNumber || null,
         address: address || null,
         business_category_id: catId,
+        app_mode: appMode,
         tax_name: taxName || null,
         tax_no: taxNo || null,
+        dl_number: dlNumber.trim() || null,
         email: email.trim() || null,
         sale_rounding_option: saleRoundingOption,
         invoice_note: invoiceNote.trim() || null,
@@ -187,6 +193,7 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
       setErr(null);
       setMsg(res.message);
       qc.invalidateQueries({ queryKey: bizKeys.settings });
+      qc.invalidateQueries({ queryKey: authKeys.me });
     },
     onError: (e) => setErr(extractApiError(e)),
   });
@@ -413,6 +420,30 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
                 value={taxNo}
                 onChange={(e) => setTaxNo(e.target.value)}
               />
+              <Input
+                label="Drug Licence (DL) Number"
+                placeholder="e.g. OD-BBS-20B/21B-44705"
+                value={dlNumber}
+                onChange={(e) => setDlNumber(e.target.value)}
+              />
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Operating Mode (Version 2)
+                </label>
+                <select
+                  value={appMode}
+                  onChange={(e) => setAppMode(e.target.value as 'pharmacy' | 'hospital')}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium dark:border-slate-700 dark:bg-slate-950"
+                >
+                  <option value="pharmacy">Standalone Pharmacy Store (Retail Medical)</option>
+                  <option value="hospital">Hospital Management System + Pharmacy (HMS)</option>
+                </select>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {appMode === 'hospital'
+                    ? 'Enables HMS modules (Patients/UHID, OPD, IPD/Beds, Ward Indents, Lab) alongside Pharmacy.'
+                    : 'Clean retail pharmacy experience with zero hospital menus or dependencies.'}
+                </p>
+              </div>
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   Sale Rounding Option
