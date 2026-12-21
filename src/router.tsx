@@ -315,6 +315,22 @@ const hmsDepartmentsRoute = createRoute({
   component: () => <HmsCoreLazy initialTab="departments" />,
 });
 
+const HmsOpdLazy = lazyRouteComponent(() => import('@/features/hms/pages/HmsOpdPage'), 'HmsOpdPage');
+
+const hmsOpdRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/hms/opd',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: () => <HmsOpdLazy initialTab="appointments" />,
+});
+
+const hmsPrescriptionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/hms/prescriptions',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: () => <HmsOpdLazy initialTab="prescriptions" />,
+});
+
 const PosSalesLazy = lazyRouteComponent(() => import('@/features/business/pages/PosSalesPage'), 'PosSalesPage');
 
 const businessPosRoute = createRoute({
@@ -601,6 +617,8 @@ const routeTree = rootRoute.addChildren([
   hmsPatientsRoute,
   hmsDoctorsRoute,
   hmsDepartmentsRoute,
+  hmsOpdRoute,
+  hmsPrescriptionsRoute,
   businessPosRoute,
   businessSalesRoute,
   businessSaleReturnsRoute,

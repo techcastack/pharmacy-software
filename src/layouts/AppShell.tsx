@@ -102,6 +102,8 @@ export const BUSINESS_NAV: NavItem[] = [
     mode: 'hospital',
     children: [
       { label: 'Patients (UHID)', to: '/business/hms/patients', mode: 'hospital' },
+      { label: 'OPD Queue & Vitals', to: '/business/hms/opd', mode: 'hospital' },
+      { label: 'e-Prescriptions', to: '/business/hms/prescriptions', mode: 'hospital' },
       { label: 'Doctors', to: '/business/hms/doctors', mode: 'hospital' },
       { label: 'Departments', to: '/business/hms/departments', mode: 'hospital' },
     ],

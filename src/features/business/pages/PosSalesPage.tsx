@@ -109,6 +109,29 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
       }
       sessionStorage.removeItem('medstack:pos:edit-draft');
     } catch {}
+    try {
+      const rxRaw = sessionStorage.getItem('medstack:hms:rx-draft');
+      if (!rxRaw) return;
+      const rx = JSON.parse(rxRaw);
+      if (rx && Array.isArray(rx.matched_items)) {
+        setCart(rx.matched_items as CartLine[]);
+        setHmsPatientId(rx.patient_id ?? null);
+        setHmsDoctorId(rx.doctor_id ?? null);
+        setHmsPrescriptionId(rx.rx_id ?? null);
+        setHmsRxNo(rx.rx_no ?? null);
+        setRxPatientName(rx.patient_name ?? '');
+        setRxAgeGender(rx.age_gender ?? '');
+        setPrescriberName(rx.doctor_name ?? '');
+        setPrescriberRegNo(rx.doctor_reg_no ?? '');
+        const unmatched = Array.isArray(rx.unmatched_items) ? rx.unmatched_items.length : 0;
+        setMsg(
+          unmatched > 0
+            ? `Loaded ${rx.rx_no} (${rx.matched_items.length} matched, ${unmatched} out-of-stock/unmatched).`
+            : `Loaded e-Prescription ${rx.rx_no} into Sale Bill (${rx.matched_items.length} items).`,
+        );
+      }
+      sessionStorage.removeItem('medstack:hms:rx-draft');
+    } catch {}
   }, [tab]);
   const [err, setErr] = useState<string | null>(null);
 
@@ -155,6 +178,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
   const [rxAgeGender, setRxAgeGender] = useState('');
   const [prescriberName, setPrescriberName] = useState('');
   const [prescriberRegNo, setPrescriberRegNo] = useState('');
+  const [hmsPatientId, setHmsPatientId] = useState<number | null>(null);
+  const [hmsDoctorId, setHmsDoctorId] = useState<number | null>(null);
+  const [hmsPrescriptionId, setHmsPrescriptionId] = useState<number | null>(null);
+  const [hmsRxNo, setHmsRxNo] = useState<string | null>(null);
 
   // Modals
   const [batchProduct, setBatchProduct] = useState<StoreProduct | null>(null);
@@ -212,6 +239,9 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
         rx_patient_age_gender: rxAgeGender.trim() || undefined,
         prescriber_name: prescriberName.trim() || undefined,
         prescriber_reg_no: prescriberRegNo.trim() || undefined,
+        patient_id: hmsPatientId ?? undefined,
+        doctor_id: hmsDoctorId ?? undefined,
+        prescription_id: hmsPrescriptionId ?? undefined,
         items: cart.map((c) => ({
           product_id: c.product_id,
           stock_id: c.stock_id,
@@ -232,6 +262,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
       setRxAgeGender('');
       setPrescriberName('');
       setPrescriberRegNo('');
+      setHmsPatientId(null);
+      setHmsDoctorId(null);
+      setHmsPrescriptionId(null);
+      setHmsRxNo(null);
       if (res.business_settings) setInvoiceSettings(res.business_settings);
       if (printAfterSave) setInvoiceSale(res.data);
       setPrintAfterSave(false);
@@ -462,6 +496,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
     setRxAgeGender('');
     setPrescriberName('');
     setPrescriberRegNo('');
+    setHmsPatientId(null);
+    setHmsDoctorId(null);
+    setHmsPrescriptionId(null);
+    setHmsRxNo(null);
     setBillDate(new Date().toISOString().slice(0, 10));
   };
 
@@ -1231,7 +1269,25 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                 </div>
               </div>
 
-              {scheduledItemsInCart.length > 0 && (
+              {hmsRxNo && (
+                <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-1.5 text-xs font-semibold text-teal-800 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
+                  <span>Linked to e-Prescription {hmsRxNo} (auto-marked Dispensed on save)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHmsPatientId(null);
+                      setHmsDoctorId(null);
+                      setHmsPrescriptionId(null);
+                      setHmsRxNo(null);
+                    }}
+                    className="text-teal-700 hover:underline dark:text-teal-300 cursor-pointer"
+                  >
+                    Unlink
+                  </button>
+                </div>
+              )}
+
+              {(scheduledItemsInCart.length > 0 || hmsRxNo) && (
                 <div
                   className={`space-y-2 rounded-xl border p-3 text-xs ${
                     hasStrictSchedule

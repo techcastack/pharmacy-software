@@ -53,3 +53,72 @@ export interface HmsPatient {
   notes: string | null;
   created_at?: string;
 }
+
+export interface HmsVitals {
+  bp?: string | null;
+  pulse?: string | null;
+  temp?: string | null;
+  spo2?: string | null;
+  weight?: string | null;
+  height?: string | null;
+  recorded_at?: string;
+}
+
+export interface HmsAppointment {
+  id: number;
+  business_id: number;
+  patient_id: number;
+  doctor_id: number;
+  department_id: number | null;
+  appointment_date: string;
+  token_no: number;
+  visit_type: 'new' | 'follow_up' | 'emergency' | string;
+  consultation_fee: number;
+  payment_status: 'pending' | 'paid' | string;
+  status: 'waiting' | 'in_consultation' | 'completed' | 'cancelled' | string;
+  chief_complaint: string | null;
+  vitals: HmsVitals | null;
+  notes: string | null;
+  patient?: { id: number; uhid: string; name: string; phone: string | null; gender: string; age: number | null; blood_group?: string | null; allergies?: string | null } | null;
+  doctor?: { id: number; name: string; specialization: string | null; reg_no: string | null; department_id?: number | null } | null;
+  department?: { id: number; name: string } | null;
+  prescription?: { id: number; appointment_id: number; rx_no: string; status: string } | null;
+}
+
+export interface HmsPrescriptionItem {
+  id?: number;
+  product_id?: number | null;
+  medicine_name: string;
+  dosage?: string | null;
+  duration?: string | null;
+  qty: number;
+  instructions?: string | null;
+  product?: { id: number; productName: string; composition_salt?: string | null; drug_schedule?: string | null } | null;
+}
+
+export interface HmsPrescription {
+  id: number;
+  business_id: number;
+  appointment_id: number | null;
+  patient_id: number;
+  doctor_id: number;
+  rx_no: string;
+  diagnosis: string | null;
+  advice: string | null;
+  follow_up_date: string | null;
+  dispensed_sale_id: number | null;
+  status: 'active' | 'dispensed' | 'cancelled' | string;
+  created_at?: string;
+  patient?: { id: number; uhid: string; name: string; phone: string | null; gender: string; age: number | null; allergies?: string | null } | null;
+  doctor?: { id: number; name: string; qualification?: string | null; specialization?: string | null; reg_no?: string | null } | null;
+  appointment?: { id: number; token_no: number; appointment_date: string; vitals: HmsVitals | null } | null;
+  items: HmsPrescriptionItem[];
+  dispensed_sale?: { id: number; invoiceNumber: string; totalAmount: number } | null;
+}
+
+export interface HmsOpdMeta {
+  departments: { id: number; name: string; code: string | null }[];
+  doctors: { id: number; name: string; department_id: number | null; specialization: string | null; reg_no: string | null; consultation_fee: number; department?: { id: number; name: string } | null }[];
+  patients: { id: number; uhid: string; name: string; phone: string | null; gender: string; age: number | null }[];
+  products: { id: number; productName: string; composition_salt: string | null; productCode: string | null; sales_price: number; drug_schedule: string | null; pack_size: number; loose_unit_name: string | null; allow_loose_sale: boolean; stocks_sum_product_stock?: number }[];
+}
