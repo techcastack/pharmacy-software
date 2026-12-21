@@ -138,7 +138,7 @@ export interface HmsIpdAdmission {
   advance_amount: number;
   status: 'admitted' | 'discharged' | string;
   discharge_summary: string | null;
-  patient?: { id: number; uhid: string; name: string; phone?: string | null; gender: string; age: number | null; blood_group?: string | null; allergies?: string | null } | null;
+  patient?: { id: number; uhid: string; name: string; phone?: string | null; gender: string; age: number | null; blood_group?: string | null; allergies?: string | null; insurance_provider?: string | null; insurance_policy_no?: string | null } | null;
   doctor?: { id: number; name: string; specialization?: string | null } | null;
   ward?: { id: number; name: string; ward_type?: string; daily_rate?: number } | null;
   bed?: { id: number; bed_no: string } | null;
@@ -229,4 +229,73 @@ export interface HmsIndentMeta {
     drug_schedule: string | null;
     stocks_sum_product_stock?: number;
   }[];
+}
+
+export interface HmsLabTest {
+  id: number;
+  name: string;
+  code: string | null;
+  category: string;
+  sample_type: string | null;
+  price: number;
+  normal_range: string | null;
+  unit: string | null;
+  status: boolean;
+}
+
+export interface HmsLabOrder {
+  id: number;
+  order_no: string;
+  patient_id: number;
+  doctor_id: number | null;
+  admission_id: number | null;
+  test_id: number;
+  price: number;
+  result_value: string | null;
+  result_notes: string | null;
+  is_abnormal: boolean;
+  status: 'ordered' | 'sample_collected' | 'completed' | 'cancelled' | string;
+  ordered_at: string;
+  completed_at: string | null;
+  patient?: { id: number; uhid: string; name: string; gender?: string; age?: number | null } | null;
+  doctor?: { id: number; name: string } | null;
+  admission?: { id: number; admission_no: string } | null;
+  test?: HmsLabTest | null;
+}
+
+export interface HmsInsuranceProvider {
+  id: number;
+  name: string;
+  tpa_code: string | null;
+  contact_person: string | null;
+  phone: string | null;
+  email: string | null;
+  status: boolean;
+}
+
+export interface HmsDischargeBill {
+  id: number;
+  bill_no: string;
+  admission_id: number;
+  patient_id: number;
+  room_days: number;
+  room_charges: number;
+  pharmacy_charges: number;
+  lab_charges: number;
+  doctor_fees: number;
+  other_charges: number;
+  subtotal: number;
+  discount_amount: number;
+  tpa_provider: string | null;
+  tpa_claim_no: string | null;
+  tpa_approved_amount: number;
+  advance_paid: number;
+  net_payable: number;
+  paid_amount: number;
+  balance_due: number;
+  payment_status: 'pending' | 'partial' | 'paid' | string;
+  notes: string | null;
+  billed_at: string;
+  patient?: { id: number; uhid: string; name: string; gender?: string; age?: number | null; phone?: string | null } | null;
+  admission?: { id: number; admission_no: string; admitted_at?: string; discharged_at?: string | null } | null;
 }

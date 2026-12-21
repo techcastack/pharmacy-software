@@ -3,9 +3,13 @@ import type { Paginated } from '@/features/business/types';
 import type {
   HmsAppointment,
   HmsDepartment,
+  HmsDischargeBill,
   HmsDoctor,
   HmsIndentMeta,
+  HmsInsuranceProvider,
   HmsIpdAdmission,
+  HmsLabOrder,
+  HmsLabTest,
   HmsNursingNote,
   HmsOpdMeta,
   HmsOverview,
@@ -20,6 +24,12 @@ export const hmsKeys = {
   opdMeta: ['hms', 'opd', 'meta'] as const,
   ipdBoard: ['hms', 'ipd', 'board'] as const,
   indentMeta: ['hms', 'indents', 'meta'] as const,
+  labBillingMeta: ['hms', 'lab-billing', 'meta'] as const,
+  labTests: ['hms', 'lab', 'tests'] as const,
+  labOrders: (params: { page: number; search: string; status?: string }) =>
+    ['hms', 'lab', 'orders', params] as const,
+  insurance: ['hms', 'insurance'] as const,
+  bills: (params: { page: number; search: string }) => ['hms', 'billing', params] as const,
   indents: (params: { page: number; search: string; status?: string }) =>
     ['hms', 'indents', params] as const,
   admissions: (params: { page: number; search: string; status?: string }) =>
@@ -312,5 +322,96 @@ export async function returnHmsIndentItems(
 
 export async function cancelHmsIndent(id: number) {
   const { data } = await api.patch(`/spa/business/hms/indents/${id}/cancel`);
+  return data;
+}
+
+// Lab/Diagnostics, Insurance/TPA & Consolidated Discharge Billing
+export async function fetchHmsLabBillingMeta() {
+  const { data } = await api.get<{
+    tests: HmsLabTest[];
+    patients: { id: number; uhid: string; name: string; insurance_provider: string | null; insurance_policy_no: string | null }[];
+    doctors: { id: number; name: string; consultation_fee: number }[];
+    admissions: HmsIpdAdmission[];
+    insurance_providers: HmsInsuranceProvider[];
+  }>('/spa/business/hms/lab-billing/meta');
+  return data;
+}
+
+export async function fetchHmsLabTests() {
+  const { data } = await api.get<{ data: HmsLabTest[] }>('/spa/business/hms/lab/tests');
+  return data.data;
+}
+
+export async function createHmsLabTest(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/lab/tests', payload);
+  return data;
+}
+
+export async function deleteHmsLabTest(id: number) {
+  const { data } = await api.delete(`/spa/business/hms/lab/tests/${id}`);
+  return data;
+}
+
+export async function fetchHmsLabOrders(params: { page: number; search: string; status?: string }) {
+  const { data } = await api.get<
+    Paginated<HmsLabOrder> & {
+      summary: { ordered: number; sample_collected: number; completed: number; abnormal: number; revenue: number };
+    }
+  >('/spa/business/hms/lab/orders', { params: { ...params, status: params.status || undefined } });
+  return data;
+}
+
+export async function createHmsLabOrder(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/lab/orders', payload);
+  return data;
+}
+
+export async function updateHmsLabOrderResult(id: number, payload: Record<string, unknown>) {
+  const { data } = await api.patch(`/spa/business/hms/lab/orders/${id}/result`, payload);
+  return data;
+}
+
+export async function fetchHmsInsurance() {
+  const { data } = await api.get<{ data: HmsInsuranceProvider[] }>('/spa/business/hms/insurance');
+  return data.data;
+}
+
+export async function createHmsInsurance(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/insurance', payload);
+  return data;
+}
+
+export async function deleteHmsInsurance(id: number) {
+  const { data } = await api.delete(`/spa/business/hms/insurance/${id}`);
+  return data;
+}
+
+export async function fetchHmsBillingPreview(admissionId: number) {
+  const { data } = await api.get<{
+    admission: HmsIpdAdmission;
+    room_days: number;
+    daily_rate: number;
+    room_charges: number;
+    pharmacy_charges: number;
+    lab_charges: number;
+    doctor_fees: number;
+    advance_paid: number;
+    subtotal: number;
+    net_payable: number;
+  }>(`/spa/business/hms/billing/preview/${admissionId}`);
+  return data;
+}
+
+export async function fetchHmsBills(params: { page: number; search: string }) {
+  const { data } = await api.get<
+    Paginated<HmsDischargeBill> & {
+      summary: { total_billed: number; tpa_approved: number; collected: number; pending_balance: number };
+    }
+  >('/spa/business/hms/billing', { params });
+  return data;
+}
+
+export async function createHmsDischargeBill(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/billing', payload);
   return data;
 }
