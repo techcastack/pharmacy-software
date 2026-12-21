@@ -555,8 +555,14 @@ function HmsLabBillingInner({ initialTab = 'lab' }: { initialTab?: Tab }) {
 }
 
 export function HmsLabBillingPage({ initialTab = 'lab' }: { initialTab?: Tab }) {
+  const moduleKey =
+    initialTab === 'lab'
+      ? 'hms-lab'
+      : initialTab === 'insurance'
+      ? 'hms-insurance'
+      : 'hms-billing';
   return (
-    <HospitalModeGate>
+    <HospitalModeGate moduleKey={moduleKey}>
       <HmsLabBillingInner initialTab={initialTab} />
     </HospitalModeGate>
   );

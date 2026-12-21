@@ -22,6 +22,7 @@ import {
 } from '@/features/hms/api';
 import { HospitalModeGate } from '@/features/hms/components/HospitalModeGate';
 import type { HmsAppointment, HmsPrescription } from '@/features/hms/types';
+import { useAuth } from '@/features/auth/useAuth';
 import { AppShell, BUSINESS_NAV } from '@/layouts/AppShell';
 import { extractApiError } from '@/lib/api';
 import { formatDateDMY } from '@/lib/format';
@@ -41,10 +42,13 @@ interface RxDraftLine {
 function HmsOpdInner({ initialTab = 'appointments' }: { initialTab?: Tab }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { money } = useSiteConfig();
   const tab = initialTab;
+  const linkedDoctorId = user?.hms_doctor_id ?? null;
 
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [queueScope, setQueueScope] = useState<'mine' | 'all'>(() => (linkedDoctorId ? 'mine' : 'all'));
   const [doctorFilter, setDoctorFilter] = useState<number | ''>('');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -89,14 +93,15 @@ function HmsOpdInner({ initialTab = 'appointments' }: { initialTab?: Tab }) {
   const [sendingRxId, setSendingRxId] = useState<number | null>(null);
 
   const metaQuery = useQuery({ queryKey: hmsKeys.opdMeta, queryFn: fetchHmsOpdMeta });
+  const effectiveDoctorFilter = queueScope === 'mine' && linkedDoctorId ? linkedDoctorId : doctorFilter;
   const apptsQuery = useQuery({
-    queryKey: hmsKeys.appointments({ date, doctor_id: doctorFilter, status: statusFilter, search }),
-    queryFn: () => fetchHmsAppointments({ date, doctor_id: doctorFilter, status: statusFilter, search }),
+    queryKey: hmsKeys.appointments({ date, doctor_id: effectiveDoctorFilter, status: statusFilter, search, scope: queueScope }),
+    queryFn: () => fetchHmsAppointments({ date, doctor_id: effectiveDoctorFilter, status: statusFilter, search, scope: queueScope }),
     enabled: tab === 'appointments',
   });
   const rxQuery = useQuery({
-    queryKey: hmsKeys.prescriptions({ page, search, status: statusFilter }),
-    queryFn: () => fetchHmsPrescriptions({ page, search, status: statusFilter }),
+    queryKey: hmsKeys.prescriptions({ page, search, status: statusFilter, scope: queueScope }),
+    queryFn: () => fetchHmsPrescriptions({ page, search, status: statusFilter, scope: queueScope }),
     enabled: tab === 'prescriptions',
   });
 
@@ -195,7 +200,7 @@ function HmsOpdInner({ initialTab = 'appointments' }: { initialTab?: Tab }) {
   const openWriteRx = (appt?: HmsAppointment) => {
     setRxApptId(appt?.id ?? null);
     setRxPatientId(appt?.patient_id ?? '');
-    setRxDoctorId(appt?.doctor_id ?? '');
+    setRxDoctorId(appt?.doctor_id ?? linkedDoctorId ?? '');
     setRxDiagnosis(appt?.chief_complaint ?? '');
     setRxAdvice('');
     setRxFollowUp('');
@@ -417,22 +422,46 @@ function HmsOpdInner({ initialTab = 'appointments' }: { initialTab?: Tab }) {
               searchPlaceholder="Search patient name, UHID, phone..."
               toolbarExtra={
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {linkedDoctorId && (
+                    <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setQueueScope('mine')}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                          queueScope === 'mine' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        My Queue
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQueueScope('all')}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                          queueScope === 'all' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        All Doctors
+                      </button>
+                    </div>
+                  )}
                   <input
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
                   />
-                  <select
-                    value={doctorFilter}
-                    onChange={(e) => setDoctorFilter(e.target.value ? Number(e.target.value) : '')}
-                    className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
-                  >
-                    <option value="">All Doctors</option>
-                    {(metaQuery.data?.doctors ?? []).map((d) => (
-                      <option key={d.id} value={d.id}>{d.name}</option>
-                    ))}
-                  </select>
+                  {queueScope === 'all' && (
+                    <select
+                      value={doctorFilter}
+                      onChange={(e) => setDoctorFilter(e.target.value ? Number(e.target.value) : '')}
+                      className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                    >
+                      <option value="">All Doctors</option>
+                      {(metaQuery.data?.doctors ?? []).map((d) => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  )}
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
@@ -524,15 +553,39 @@ function HmsOpdInner({ initialTab = 'appointments' }: { initialTab?: Tab }) {
             meta={rxQuery.data?.meta}
             onPageChange={setPage}
             toolbarExtra={
-              <select
-                value={statusFilter}
-                onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
-              >
-                <option value="">All Status</option>
-                <option value="active">Active (Pending Dispense)</option>
-                <option value="dispensed">Dispensed</option>
-              </select>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                {linkedDoctorId && (
+                  <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => { setQueueScope('mine'); setPage(1); }}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        queueScope === 'mine' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      My Patients
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setQueueScope('all'); setPage(1); }}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        queueScope === 'all' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      All Doctors
+                    </button>
+                  </div>
+                )}
+                <select
+                  value={statusFilter}
+                  onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+                  className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                >
+                  <option value="">All Status</option>
+                  <option value="active">Active (Pending Dispense)</option>
+                  <option value="dispensed">Dispensed</option>
+                </select>
+              </div>
             }
             emptyMessage="No e-Prescriptions written yet."
           />
@@ -799,8 +852,9 @@ function HmsOpdInner({ initialTab = 'appointments' }: { initialTab?: Tab }) {
 }
 
 export function HmsOpdPage({ initialTab = 'appointments' }: { initialTab?: Tab }) {
+  const moduleKey = initialTab === 'prescriptions' ? 'hms-rx' : 'hms-opd';
   return (
-    <HospitalModeGate>
+    <HospitalModeGate moduleKey={moduleKey}>
       <HmsOpdInner initialTab={initialTab} />
     </HospitalModeGate>
   );

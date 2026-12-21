@@ -8,7 +8,7 @@ import { AuthLayout } from '@/layouts/AuthLayout';
 import { extractApiError } from '@/lib/api';
 import { useSiteConfig } from '@/lib/siteConfig';
 import { OtpVerifyView } from './OtpVerifyView';
-import { useLoginMutation } from './useAuth';
+import { resolveBusinessHome, useLoginMutation } from './useAuth';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -29,7 +29,7 @@ export function LoginPage() {
       return;
     }
 
-    await navigate({ to: res.user.is_admin ? '/admin' : '/business' });
+    await navigate({ to: resolveBusinessHome(res.user) });
   };
 
   if (otpPending) {
@@ -38,7 +38,7 @@ export function LoginPage() {
         <OtpVerifyView
           email={otpPending.email}
           initialCountdown={otpPending.expiration}
-          onVerified={(isAdmin) => navigate({ to: isAdmin ? '/admin' : '/business' })}
+          onVerified={(user) => navigate({ to: resolveBusinessHome(user) })}
           onBack={() => setOtpPending(null)}
         />
       </AuthLayout>

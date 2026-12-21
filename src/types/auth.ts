@@ -21,6 +21,8 @@ export interface AuthUser {
   image: string | null;
   lang: string;
   business_id: number | null;
+  hms_doctor_id?: number | null;
+  staff_preset?: string | null;
   business: BusinessSummary | null;
   visibility: Record<string, unknown> | null;
   permissions: string[];

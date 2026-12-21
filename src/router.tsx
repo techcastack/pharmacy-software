@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { fetchMeApi } from '@/features/auth/api';
-import { authKeys } from '@/features/auth/useAuth';
+import { authKeys, resolveBusinessHome } from '@/features/auth/useAuth';
 import { getAuthToken } from '@/lib/api';
 import type { AuthUser } from '@/types/auth';
 
@@ -39,11 +39,12 @@ async function requireBusiness(queryClient: QueryClient) {
   const user = await resolveCurrentUser(queryClient);
   if (!user) throw redirect({ to: '/login' });
   if (user.is_admin) throw redirect({ to: '/admin' });
+  return user;
 }
 
 async function requireGuest(queryClient: QueryClient) {
   const user = await resolveCurrentUser(queryClient);
-  if (user) throw redirect({ to: user.is_admin ? '/admin' : '/business' });
+  if (user) throw redirect({ to: resolveBusinessHome(user) });
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -288,8 +289,28 @@ const adminSettingsProfileRoute = createRoute({
 const businessDashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/business',
-  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  beforeLoad: async ({ context }) => {
+    const user = await requireBusiness(context.queryClient);
+    const home = resolveBusinessHome(user);
+    if (home !== '/business') {
+      throw redirect({ to: home });
+    }
+  },
   component: lazyRouteComponent(() => import('@/features/business/pages/BusinessDashboardPage'), 'BusinessDashboardPage'),
+});
+
+const hmsDashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/hms',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: lazyRouteComponent(() => import('@/features/hms/pages/HmsDashboardPage'), 'HmsDashboardPage'),
+});
+
+const hmsHousekeepingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/hms/housekeeping',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: lazyRouteComponent(() => import('@/features/hms/pages/HmsHousekeepingPage'), 'HmsHousekeepingPage'),
 });
 
 const HmsCoreLazy = lazyRouteComponent(() => import('@/features/hms/pages/HmsCorePage'), 'HmsCorePage');
@@ -667,6 +688,8 @@ const routeTree = rootRoute.addChildren([
   adminSettingsGatewaysRoute,
   adminSettingsProfileRoute,
   businessDashboardRoute,
+  hmsDashboardRoute,
+  hmsHousekeepingRoute,
   hmsPatientsRoute,
   hmsDoctorsRoute,
   hmsDepartmentsRoute,

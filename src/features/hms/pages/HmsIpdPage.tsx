@@ -539,7 +539,7 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
 
 export function HmsIpdPage({ initialTab = 'board' }: { initialTab?: Tab }) {
   return (
-    <HospitalModeGate>
+    <HospitalModeGate moduleKey="hms-ipd">
       <HmsIpdInner initialTab={initialTab} />
     </HospitalModeGate>
   );

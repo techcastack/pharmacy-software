@@ -4,12 +4,13 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { extractApiError } from '@/lib/api';
+import type { AuthUser } from '@/types/auth';
 import { useResendOtpMutation, useVerifyOtpMutation } from './useAuth';
 
 interface OtpVerifyViewProps {
   email: string;
   initialCountdown?: number;
-  onVerified: (isAdmin: boolean) => void;
+  onVerified: (user: AuthUser) => void;
   onBack?: () => void;
 }
 
@@ -36,7 +37,7 @@ export function OtpVerifyView({
     e.preventDefault();
     setInfoMessage(null);
     const data = await verifyMutation.mutateAsync({ email, otp: otp.trim() });
-    onVerified(data.user.is_admin);
+    onVerified(data.user);
   };
 
   const handleResend = async () => {

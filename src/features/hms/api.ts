@@ -2,9 +2,11 @@ import { api } from '@/lib/api';
 import type { Paginated } from '@/features/business/types';
 import type {
   HmsAppointment,
+  HmsDashboardData,
   HmsDepartment,
   HmsDischargeBill,
   HmsDoctor,
+  HmsHousekeepingTask,
   HmsIndentMeta,
   HmsInsuranceProvider,
   HmsIpdAdmission,
@@ -20,6 +22,9 @@ import type {
 } from './types';
 
 export const hmsKeys = {
+  dashboard: ['hms', 'dashboard'] as const,
+  housekeeping: (params: { page: number; search: string; status?: string }) =>
+    ['hms', 'housekeeping', params] as const,
   overview: ['hms', 'overview'] as const,
   opdMeta: ['hms', 'opd', 'meta'] as const,
   ipdBoard: ['hms', 'ipd', 'board'] as const,
@@ -39,11 +44,41 @@ export const hmsKeys = {
   doctors: (params: { page: number; search: string; department_id?: number | '' }) =>
     ['hms', 'doctors', params] as const,
   patients: (params: { page: number; search: string }) => ['hms', 'patients', params] as const,
-  appointments: (params: { date: string; doctor_id?: number | ''; status?: string; search: string }) =>
+  appointments: (params: { date: string; doctor_id?: number | ''; status?: string; search: string; scope?: string }) =>
     ['hms', 'appointments', params] as const,
-  prescriptions: (params: { page: number; search: string; status?: string }) =>
+  prescriptions: (params: { page: number; search: string; status?: string; scope?: string }) =>
     ['hms', 'prescriptions', params] as const,
 };
+
+export async function fetchHmsDashboard() {
+  const { data } = await api.get<HmsDashboardData>('/spa/business/hms/dashboard');
+  return data;
+}
+
+export async function fetchHmsHousekeeping(params: { page: number; search: string; status?: string }) {
+  const { data } = await api.get<
+    Paginated<HmsHousekeepingTask> & {
+      summary: { pending: number; in_progress: number; completed_today: number; total: number };
+      wards: { id: number; name: string; beds: { id: number; ward_id: number; bed_no: string }[] }[];
+    }
+  >('/spa/business/hms/housekeeping', { params: { ...params, status: params.status || undefined } });
+  return data;
+}
+
+export async function createHmsHousekeeping(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/housekeeping', payload);
+  return data;
+}
+
+export async function updateHmsHousekeepingStatus(id: number, status: 'pending' | 'in_progress' | 'completed') {
+  const { data } = await api.patch(`/spa/business/hms/housekeeping/${id}/status`, { status });
+  return data;
+}
+
+export async function deleteHmsHousekeeping(id: number) {
+  const { data } = await api.delete(`/spa/business/hms/housekeeping/${id}`);
+  return data;
+}
 
 export async function fetchHmsOverview() {
   const { data } = await api.get<HmsOverview>('/spa/business/hms/overview');
@@ -138,6 +173,7 @@ export async function fetchHmsAppointments(params: {
   doctor_id?: number | '';
   status?: string;
   search: string;
+  scope?: string;
 }) {
   const { data } = await api.get<{
     date: string;
@@ -156,6 +192,7 @@ export async function fetchHmsAppointments(params: {
       doctor_id: params.doctor_id || undefined,
       status: params.status || undefined,
       search: params.search || undefined,
+      scope: params.scope || undefined,
     },
   });
   return data;
@@ -183,9 +220,10 @@ export async function fetchHmsPrescriptions(params: {
   page: number;
   search: string;
   status?: string;
+  scope?: string;
 }) {
   const { data } = await api.get<Paginated<HmsPrescription>>('/spa/business/hms/prescriptions', {
-    params: { ...params, status: params.status || undefined },
+    params: { ...params, status: params.status || undefined, scope: params.scope || undefined },
   });
   return data;
 }

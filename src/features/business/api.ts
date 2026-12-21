@@ -552,18 +552,24 @@ export async function deleteRefillReminder(id: number) {
 }
 
 // Store Settings
+export interface StaffMember {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  hms_doctor_id?: number | null;
+  staff_preset?: string | null;
+  visibility: Record<string, Record<string, string>> | null;
+  created_at: string;
+}
+
 export async function fetchStaff() {
   const { data } = await api.get<{
-    data: {
-      id: number;
-      name: string;
-      email: string;
-      phone: string | null;
-      visibility: Record<string, Record<string, string>> | null;
-      created_at: string;
-    }[];
+    data: StaffMember[];
+    hms_doctors?: { id: number; name: string; specialization: string | null }[];
+    app_mode?: 'pharmacy' | 'hospital';
   }>('/spa/business/staff');
-  return data.data;
+  return data;
 }
 
 export async function createStaff(payload: Record<string, unknown>) {

@@ -2,16 +2,21 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Link, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
+  BedDouble,
   Bell,
   Boxes,
   Building2,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   CreditCard,
   FileBarChart2,
+  FlaskConical,
   FolderTree,
   Globe,
   HelpCircle,
+  Hospital,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -19,13 +24,17 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Pill,
   Receipt,
   Search,
   Settings,
   Shield,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
+  Stethoscope,
   User,
+  UserCheck,
   Users,
   Wallet,
   X,
@@ -95,24 +104,6 @@ export const ADMIN_NAV: NavItem[] = [
 
 export const BUSINESS_NAV: NavItem[] = [
   { label: 'Store Dashboard', to: '/business', icon: LayoutDashboard, moduleKey: 'dashboard' },
-  {
-    label: 'Hospital (HMS)',
-    to: '/business/hms/patients',
-    icon: Building2,
-    mode: 'hospital',
-    children: [
-      { label: 'Patients (UHID)', to: '/business/hms/patients', mode: 'hospital' },
-      { label: 'OPD Queue & Vitals', to: '/business/hms/opd', mode: 'hospital' },
-      { label: 'e-Prescriptions', to: '/business/hms/prescriptions', mode: 'hospital' },
-      { label: 'IPD & Beds Board', to: '/business/hms/ipd', mode: 'hospital' },
-      { label: 'Ward Indents & Returns', to: '/business/hms/indents', mode: 'hospital' },
-      { label: 'Lab & Diagnostics', to: '/business/hms/lab', mode: 'hospital' },
-      { label: 'IPD Discharge Billing', to: '/business/hms/billing', mode: 'hospital' },
-      { label: 'Insurance / TPA', to: '/business/hms/insurance', mode: 'hospital' },
-      { label: 'Doctors', to: '/business/hms/doctors', mode: 'hospital' },
-      { label: 'Departments', to: '/business/hms/departments', mode: 'hospital' },
-    ],
-  },
   { label: 'Sale Bill', to: '/business/pos', icon: ShoppingCart, moduleKey: 'sales' },
   {
     label: 'Sales List',
@@ -212,6 +203,75 @@ export const BUSINESS_NAV: NavItem[] = [
   },
 ];
 
+export const HMS_NAV: NavItem[] = [
+  {
+    label: 'Hospital Dashboard',
+    to: '/business/hms',
+    icon: Activity,
+    moduleKey: 'hms-dashboard',
+    mode: 'hospital',
+  },
+  {
+    label: 'Front Office',
+    to: '/business/hms/patients',
+    icon: UserCheck,
+    mode: 'hospital',
+    children: [
+      { label: 'Patients (UHID)', to: '/business/hms/patients', moduleKey: 'hms-patients', mode: 'hospital' },
+      { label: 'OPD Bookings', to: '/business/hms/opd', moduleKey: 'hms-opd', mode: 'hospital' },
+    ],
+  },
+  {
+    label: 'Doctor Desk',
+    to: '/business/hms/opd',
+    icon: Stethoscope,
+    mode: 'hospital',
+    children: [
+      { label: 'My Queue & Vitals', to: '/business/hms/opd', moduleKey: 'hms-opd', mode: 'hospital' },
+      { label: 'e-Prescriptions', to: '/business/hms/prescriptions', moduleKey: 'hms-rx', mode: 'hospital' },
+    ],
+  },
+  {
+    label: 'Nursing & IPD',
+    to: '/business/hms/ipd',
+    icon: BedDouble,
+    mode: 'hospital',
+    children: [
+      { label: 'IPD & Beds Board', to: '/business/hms/ipd', moduleKey: 'hms-ipd', mode: 'hospital' },
+      { label: 'Ward Indents & Returns', to: '/business/hms/indents', moduleKey: 'hms-indents', mode: 'hospital' },
+      { label: 'Housekeeping', to: '/business/hms/housekeeping', moduleKey: 'hms-housekeeping', mode: 'hospital' },
+    ],
+  },
+  {
+    label: 'Diagnostics (Lab)',
+    to: '/business/hms/lab',
+    icon: FlaskConical,
+    moduleKey: 'hms-lab',
+    mode: 'hospital',
+  },
+  {
+    label: 'Billing & TPA',
+    to: '/business/hms/billing',
+    icon: ClipboardList,
+    mode: 'hospital',
+    children: [
+      { label: 'IPD Discharge Billing', to: '/business/hms/billing', moduleKey: 'hms-billing', mode: 'hospital' },
+      { label: 'Insurance / TPA', to: '/business/hms/insurance', moduleKey: 'hms-insurance', mode: 'hospital' },
+    ],
+  },
+  {
+    label: 'Hospital Setup',
+    to: '/business/hms/doctors',
+    icon: Sparkles,
+    moduleKey: 'hms-setup',
+    mode: 'hospital',
+    children: [
+      { label: 'Doctors', to: '/business/hms/doctors', moduleKey: 'hms-setup', mode: 'hospital' },
+      { label: 'Departments', to: '/business/hms/departments', moduleKey: 'hms-setup', mode: 'hospital' },
+    ],
+  },
+];
+
 interface AppShellProps {
   title: string;
   navItems: NavItem[];
@@ -232,12 +292,61 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
   const dashboardDate = searchParams?.date || new Date().toISOString().slice(0, 10);
   const qc = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { user, isAdmin, canAccessBusiness, logout, isLoggingOut } = useAuth();
+  const { user, isAdmin, canAccessBusiness, canAccessWorkspace, logout, isLoggingOut } = useAuth();
   const isHospitalMode = user?.business?.app_mode === 'hospital';
-  const visibleNavItems = navItems.filter((item) => {
-    if (item.mode === 'hospital' && !isHospitalMode) return false;
-    return !item.moduleKey || canAccessBusiness(item.moduleKey, 'read');
-  });
+  const canPharmacy = canAccessWorkspace('pharmacy');
+  const canHms = canAccessWorkspace('hms');
+  const showWorkspaceSwitcher = !isAdmin && isHospitalMode && canPharmacy && canHms;
+  const activeWorkspace: 'pharmacy' | 'hms' = !isAdmin && isHospitalMode
+    ? pathname.startsWith('/business/hms')
+      ? 'hms'
+      : !canPharmacy && canHms
+      ? 'hms'
+      : 'pharmacy'
+    : 'pharmacy';
+
+  const effectiveNavItems = !isAdmin && activeWorkspace === 'hms' ? HMS_NAV : navItems;
+
+  const visibleNavItems = effectiveNavItems
+    .map((item) => {
+      if (item.mode === 'hospital' && !isHospitalMode) return null;
+      const visibleChildren = item.children?.filter(
+        (c) =>
+          (c.mode !== 'hospital' || isHospitalMode) &&
+          (!c.moduleKey || canAccessBusiness(c.moduleKey, 'read')),
+      );
+      if (item.children && item.children.length > 0) {
+        if (!visibleChildren || visibleChildren.length === 0) return null;
+        return { ...item, children: visibleChildren };
+      }
+      if (item.moduleKey && !canAccessBusiness(item.moduleKey, 'read')) return null;
+      return item;
+    })
+    .filter((item): item is NavItem => item !== null);
+
+  const firstAccessibleHmsRoute = () => {
+    for (const item of HMS_NAV) {
+      if (item.children?.length) {
+        const hit = item.children.find((c) => !c.moduleKey || canAccessBusiness(c.moduleKey, 'read'));
+        if (hit) return hit.to;
+      } else if (!item.moduleKey || canAccessBusiness(item.moduleKey, 'read')) {
+        return item.to;
+      }
+    }
+    return '/business/hms';
+  };
+
+  const firstAccessiblePharmacyRoute = () => {
+    for (const item of BUSINESS_NAV) {
+      if (item.children?.length) {
+        const hit = item.children.find((c) => !c.moduleKey || canAccessBusiness(c.moduleKey, 'read'));
+        if (hit) return hit.to;
+      } else if (!item.moduleKey || canAccessBusiness(item.moduleKey, 'read')) {
+        return item.to;
+      }
+    }
+    return '/business';
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
@@ -349,6 +458,43 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
             </button>
           )}
         </div>
+
+        {showWorkspaceSwitcher && (isMobile || !collapsed) && (
+          <div className="shrink-0 border-b border-slate-200/80 px-3 py-2.5 dark:border-slate-800">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  navigate({ to: firstAccessiblePharmacyRoute() });
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  activeWorkspace === 'pharmacy'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                <Pill className="h-3.5 w-3.5 shrink-0" />
+                <span>Pharmacy</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  navigate({ to: firstAccessibleHmsRoute() });
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  activeWorkspace === 'hms'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                <Hospital className="h-3.5 w-3.5 shrink-0" />
+                <span>Hospital</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         <nav
           ref={isMobile ? undefined : navRef}
