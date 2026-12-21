@@ -105,6 +105,7 @@ export const BUSINESS_NAV: NavItem[] = [
       { label: 'OPD Queue & Vitals', to: '/business/hms/opd', mode: 'hospital' },
       { label: 'e-Prescriptions', to: '/business/hms/prescriptions', mode: 'hospital' },
       { label: 'IPD & Beds Board', to: '/business/hms/ipd', mode: 'hospital' },
+      { label: 'Ward Indents & Returns', to: '/business/hms/indents', mode: 'hospital' },
       { label: 'Doctors', to: '/business/hms/doctors', mode: 'hospital' },
       { label: 'Departments', to: '/business/hms/departments', mode: 'hospital' },
     ],

@@ -174,3 +174,59 @@ export interface HmsNursingNote {
   recorded_by: string | null;
   recorded_at: string;
 }
+
+export interface HmsWardIndentItem {
+  id: number;
+  indent_id: number;
+  product_id: number;
+  medicine_name: string;
+  requested_qty: number;
+  issued_qty: number;
+  returned_qty: number;
+  stock_id: number | null;
+  batch_no: string | null;
+  unit_price: number;
+}
+
+export interface HmsWardIndent {
+  id: number;
+  indent_no: string;
+  admission_id: number | null;
+  ward_id: number | null;
+  requested_by: string | null;
+  priority: 'routine' | 'urgent' | 'stat' | string;
+  status: 'pending' | 'issued' | 'partially_returned' | 'returned' | 'cancelled' | string;
+  issued_sale_id: number | null;
+  notes: string | null;
+  issued_at: string | null;
+  created_at?: string;
+  admission?: {
+    id: number;
+    admission_no: string;
+    patient?: { id: number; uhid: string; name: string } | null;
+    bed?: { id: number; bed_no: string } | null;
+  } | null;
+  ward?: { id: number; name: string; ward_type: string } | null;
+  items: HmsWardIndentItem[];
+  issued_sale?: { id: number; invoiceNumber: string; totalAmount: number; dueAmount: number } | null;
+}
+
+export interface HmsIndentMeta {
+  admissions: {
+    id: number;
+    admission_no: string;
+    patient?: { id: number; uhid: string; name: string } | null;
+    ward?: { id: number; name: string } | null;
+    bed?: { id: number; bed_no: string } | null;
+  }[];
+  wards: { id: number; name: string; ward_type: string }[];
+  products: {
+    id: number;
+    productName: string;
+    productCode: string | null;
+    sales_price: number;
+    rack_location: string | null;
+    drug_schedule: string | null;
+    stocks_sum_product_stock?: number;
+  }[];
+}

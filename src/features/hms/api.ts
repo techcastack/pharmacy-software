@@ -4,6 +4,7 @@ import type {
   HmsAppointment,
   HmsDepartment,
   HmsDoctor,
+  HmsIndentMeta,
   HmsIpdAdmission,
   HmsNursingNote,
   HmsOpdMeta,
@@ -11,12 +12,16 @@ import type {
   HmsPatient,
   HmsPrescription,
   HmsWard,
+  HmsWardIndent,
 } from './types';
 
 export const hmsKeys = {
   overview: ['hms', 'overview'] as const,
   opdMeta: ['hms', 'opd', 'meta'] as const,
   ipdBoard: ['hms', 'ipd', 'board'] as const,
+  indentMeta: ['hms', 'indents', 'meta'] as const,
+  indents: (params: { page: number; search: string; status?: string }) =>
+    ['hms', 'indents', params] as const,
   admissions: (params: { page: number; search: string; status?: string }) =>
     ['hms', 'admissions', params] as const,
   admissionNotes: (id: number) => ['hms', 'admissions', id, 'notes'] as const,
@@ -263,5 +268,49 @@ export async function fetchHmsNursingNotes(admissionId: number) {
 
 export async function createHmsNursingNote(admissionId: number, payload: Record<string, unknown>) {
   const { data } = await api.post(`/spa/business/hms/admissions/${admissionId}/notes`, payload);
+  return data;
+}
+
+// Ward Indents & IPD Discharge Medicine Returns
+export async function fetchHmsIndentMeta() {
+  const { data } = await api.get<HmsIndentMeta>('/spa/business/hms/indents/meta');
+  return data;
+}
+
+export async function fetchHmsIndents(params: { page: number; search: string; status?: string }) {
+  const { data } = await api.get<
+    Paginated<HmsWardIndent> & {
+      summary: {
+        pending: number;
+        issued: number;
+        returned: number;
+        returned_value: number;
+        net_value: number;
+      };
+    }
+  >('/spa/business/hms/indents', { params: { ...params, status: params.status || undefined } });
+  return data;
+}
+
+export async function createHmsIndent(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/indents', payload);
+  return data;
+}
+
+export async function issueHmsIndent(id: number) {
+  const { data } = await api.post(`/spa/business/hms/indents/${id}/issue`);
+  return data;
+}
+
+export async function returnHmsIndentItems(
+  id: number,
+  items: { indent_item_id: number; return_qty: number }[],
+) {
+  const { data } = await api.post(`/spa/business/hms/indents/${id}/return`, { items });
+  return data;
+}
+
+export async function cancelHmsIndent(id: number) {
+  const { data } = await api.patch(`/spa/business/hms/indents/${id}/cancel`);
   return data;
 }
