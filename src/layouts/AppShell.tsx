@@ -95,6 +95,17 @@ export const ADMIN_NAV: NavItem[] = [
 
 export const BUSINESS_NAV: NavItem[] = [
   { label: 'Store Dashboard', to: '/business', icon: LayoutDashboard, moduleKey: 'dashboard' },
+  {
+    label: 'Hospital (HMS)',
+    to: '/business/hms/patients',
+    icon: Building2,
+    mode: 'hospital',
+    children: [
+      { label: 'Patients (UHID)', to: '/business/hms/patients', mode: 'hospital' },
+      { label: 'Doctors', to: '/business/hms/doctors', mode: 'hospital' },
+      { label: 'Departments', to: '/business/hms/departments', mode: 'hospital' },
+    ],
+  },
   { label: 'Sale Bill', to: '/business/pos', icon: ShoppingCart, moduleKey: 'sales' },
   {
     label: 'Sales List',
