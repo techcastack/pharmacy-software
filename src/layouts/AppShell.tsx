@@ -116,6 +116,7 @@ export const BUSINESS_NAV: NavItem[] = [
       { label: 'Purchase Requests', to: '/business/purchases/requests', moduleKey: 'purchases' },
       { label: 'Purchase History', to: '/business/purchases', moduleKey: 'purchases' },
       { label: 'Purchase Returns', to: '/business/purchase-returns', moduleKey: 'purchase-returns' },
+      { label: 'Near-Expiry Radar', to: '/business/purchases/near-expiry', moduleKey: 'purchases' },
     ],
   },
   {

@@ -396,6 +396,13 @@ const businessPurchaseReturnsRoute = createRoute({
   component: () => <PurchasesLazy initialTab="returns" />,
 });
 
+const businessNearExpiryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/purchases/near-expiry',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: () => <PurchasesLazy initialTab="near-expiry" />,
+});
+
 const PartiesDuesLazy = lazyRouteComponent(() => import('@/features/business/pages/PartiesDuesPage'), 'PartiesDuesPage');
 
 const businessPartiesRoute = createRoute({
@@ -572,6 +579,7 @@ const routeTree = rootRoute.addChildren([
   businessPurchaseRequestsRoute,
   businessPurchasesNewRoute,
   businessPurchaseReturnsRoute,
+  businessNearExpiryRoute,
   businessPartiesRoute,
   businessCustomersRoute,
   businessSuppliersRoute,

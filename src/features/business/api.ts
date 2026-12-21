@@ -4,7 +4,10 @@ import type {
   BusinessInvoiceInfo,
   BusinessInvoiceSettings,
   CatalogMeta,
+  NearExpiryItem,
+  NearExpirySummary,
   Paginated,
+  PurchaseReturnSummary,
   StockBatch,
   StoreParty,
   StoreProduct,
@@ -25,7 +28,10 @@ export const bizKeys = {
   saleReturns: (page: number) => ['business', 'sale-returns', page] as const,
   purchasesInit: ['business', 'purchases', 'init'] as const,
   purchases: (params: { page: number; search: string }) => ['business', 'purchases', params] as const,
-  purchaseReturns: (page: number) => ['business', 'purchase-returns', page] as const,
+  nearExpiry: (params: { page: number; search: string; bucket: string }) =>
+    ['business', 'near-expiry', params] as const,
+  purchaseReturns: (params: { page: number; search: string; settlement_status: string }) =>
+    ['business', 'purchase-returns', params] as const,
   parties: (params: { page: number; search: string; type: string }) =>
     ['business', 'parties', params] as const,
   dues: (search: string) => ['business', 'dues', search] as const,
@@ -258,11 +264,40 @@ export async function deletePurchase(id: number) {
   return data;
 }
 
-export async function fetchPurchaseReturns(page: number) {
-  const { data } = await api.get<Paginated<Record<string, unknown>>>(
-    '/spa/business/purchase-returns',
-    { params: { page } },
+export async function fetchNearExpiry(params: {
+  page: number;
+  search: string;
+  bucket: string;
+}) {
+  const { data } = await api.get<Paginated<NearExpiryItem> & { summary: NearExpirySummary }>(
+    '/spa/business/purchases/near-expiry',
+    { params },
   );
+  return data;
+}
+
+export async function fetchPurchaseReturns(params: {
+  page: number;
+  search?: string;
+  settlement_status?: string;
+}) {
+  const { data } = await api.get<
+    Paginated<Record<string, unknown>> & { summary?: PurchaseReturnSummary }
+  >('/spa/business/purchase-returns', { params });
+  return data;
+}
+
+export async function updatePurchaseReturnSettlement(
+  id: number,
+  payload: {
+    credit_note_no?: string;
+    credit_note_date?: string;
+    credit_note_amount?: number;
+    settlement_status: 'pending' | 'settled' | 'adjusted';
+    settlement_note?: string;
+  },
+) {
+  const { data } = await api.patch(`/spa/business/purchase-returns/${id}/settlement`, payload);
   return data;
 }
 

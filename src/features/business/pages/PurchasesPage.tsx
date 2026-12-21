@@ -28,18 +28,20 @@ import {
   createPurchase,
   createPurchaseReturn,
   deletePurchase,
+  fetchNearExpiry,
   fetchPurchaseReturns,
   fetchPurchases,
   fetchPurchasesInit,
   saveParty,
+  updatePurchaseReturnSettlement,
 } from '@/features/business/api';
-import type { StoreProduct, StorePurchase } from '@/features/business/types';
+import type { NearExpiryItem, StoreProduct, StorePurchase } from '@/features/business/types';
 import { AppShell, BUSINESS_NAV } from '@/layouts/AppShell';
 import { assetUrl, extractApiError } from '@/lib/api';
 import { useSiteConfig } from '@/lib/siteConfig';
 import { formatDateDMY } from '@/lib/format';
 
-type Tab = 'new' | 'requests' | 'list' | 'returns';
+type Tab = 'new' | 'requests' | 'list' | 'returns' | 'near-expiry';
 
 interface PurchaseLine {
   product_id: number;
@@ -47,6 +49,8 @@ interface PurchaseLine {
   image?: string | null;
   batch_no: string;
   qty: number;
+  free_qty: number;
+  scheme_discount_pct: number;
   purchase_without_tax: number;
   purchase_with_tax: number;
   profit_percent: number;
@@ -56,6 +60,8 @@ interface PurchaseLine {
   mfg_date: string;
   expire_date: string;
 }
+
+const fmtQty = (n: number) => parseFloat(Number(n || 0).toFixed(2));
 
 export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
   const qc = useQueryClient();
@@ -111,6 +117,8 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
   const [addProd, setAddProd] = useState<StoreProduct | null>(null);
   const [editingLineIdx, setEditingLineIdx] = useState<number | null>(null);
   const [mQty, setMQty] = useState('1');
+  const [mFreeQty, setMFreeQty] = useState('0');
+  const [mSchemeDisc, setMSchemeDisc] = useState('0');
   const [mPurExcl, setMPurExcl] = useState('0');
   const [mTaxId, setMTaxId] = useState<string>('');
   const [mTaxRate, setMTaxRate] = useState('0');
@@ -128,6 +136,14 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
   const [paymentsPurchase, setPaymentsPurchase] = useState<StorePurchase | null>(null);
   const [retPurchase, setRetPurchase] = useState<StorePurchase | null>(null);
   const [retQtys, setRetQtys] = useState<Record<number, number>>({});
+  const [retStatusFilter, setRetStatusFilter] = useState('');
+  const [expiryBucket, setExpiryBucket] = useState<'all' | 'expired' | '30' | '60' | '90'>('all');
+  const [cnTarget, setCnTarget] = useState<Record<string, unknown> | null>(null);
+  const [cnNo, setCnNo] = useState('');
+  const [cnDate, setCnDate] = useState('');
+  const [cnAmount, setCnAmount] = useState('');
+  const [cnStatus, setCnStatus] = useState<'pending' | 'settled' | 'adjusted'>('pending');
+  const [cnNote, setCnNote] = useState('');
   const [supModal, setSupModal] = useState(false);
   const [supName, setSupName] = useState('');
   const [supPhone, setSupPhone] = useState('');
@@ -242,9 +258,32 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
     enabled: tab === 'list',
   });
   const returnsQuery = useQuery({
-    queryKey: bizKeys.purchaseReturns(page),
-    queryFn: () => fetchPurchaseReturns(page),
+    queryKey: bizKeys.purchaseReturns({ page, search, settlement_status: retStatusFilter }),
+    queryFn: () =>
+      fetchPurchaseReturns({ page, search, settlement_status: retStatusFilter || undefined }),
     enabled: tab === 'returns',
+  });
+  const nearExpiryQuery = useQuery({
+    queryKey: bizKeys.nearExpiry({ page, search, bucket: expiryBucket }),
+    queryFn: () => fetchNearExpiry({ page, search, bucket: expiryBucket }),
+    enabled: tab === 'near-expiry',
+  });
+  const cnMut = useMutation({
+    mutationFn: () =>
+      updatePurchaseReturnSettlement(Number(cnTarget!.id), {
+        credit_note_no: cnNo.trim() || undefined,
+        credit_note_date: cnDate || undefined,
+        credit_note_amount: cnAmount !== '' ? Number(cnAmount) : undefined,
+        settlement_status: cnStatus,
+        settlement_note: cnNote.trim() || undefined,
+      }),
+    onSuccess: (res) => {
+      setErr(null);
+      setMsg(res.message);
+      setCnTarget(null);
+      qc.invalidateQueries({ queryKey: ['business', 'purchase-returns'] });
+    },
+    onError: (e) => setErr(extractApiError(e)),
   });
 
   const saveMut = useMutation({
@@ -317,6 +356,8 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
     setEditingLineIdx(null);
     setAddProd(p);
     setMQty(requestedQtyMap?.[p.id] ? String(requestedQtyMap[p.id]) : '1');
+    setMFreeQty('0');
+    setMSchemeDisc('0');
     setMPurExcl(String(p.purchase_without_tax ?? 0));
     setMPurIncl(String(p.purchase_with_tax ?? 0));
     const prodTax = (p as StoreProduct & { tax?: { id?: number; rate?: number } | null }).tax;
@@ -347,6 +388,8 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
       } as StoreProduct),
     );
     setMQty(String(item.qty));
+    setMFreeQty(String(item.free_qty ?? 0));
+    setMSchemeDisc(String(item.scheme_discount_pct ?? 0));
     setMPurExcl(String(item.purchase_without_tax));
     setMPurIncl(String(item.purchase_with_tax));
     setMProfit(String(item.profit_percent));
@@ -378,6 +421,8 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
       image: addProd.images?.[0] ?? null,
       batch_no: mBatch || `P-${Date.now().toString().slice(-4)}`,
       qty: Number(mQty || 1),
+      free_qty: Math.max(0, Number(mFreeQty || 0)),
+      scheme_discount_pct: Math.min(100, Math.max(0, Number(mSchemeDisc || 0))),
       purchase_without_tax: Number(mPurExcl || 0),
       purchase_with_tax: Number(mPurIncl || 0),
       profit_percent: Number(mProfit || 0),
@@ -410,7 +455,11 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
     });
   }, [initQuery.data, posSearch, requestedQtyMap]);
 
-  const subtotal = lines.reduce((sum, l) => sum + l.purchase_with_tax * l.qty, 0);
+  const subtotal = lines.reduce((sum, l) => {
+    const gross = l.purchase_with_tax * l.qty;
+    const disc = Math.min(100, Math.max(0, Number(l.scheme_discount_pct || 0)));
+    return sum + gross * (1 - disc / 100);
+  }, 0);
   const taxAmt = (subtotal * Number(customTaxRate || 0)) / 100;
   const subPlusTax = subtotal + taxAmt;
   const rawDisc = Number(discountVal || 0);
@@ -594,6 +643,8 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                             image: null,
                             batch_no: d.batch_no ?? '',
                             qty: Number(d.quantities),
+                            free_qty: Number(d.free_qty ?? 0),
+                            scheme_discount_pct: Number(d.scheme_discount_pct ?? 0),
                             purchase_without_tax: Number(d.purchase_with_tax),
                             purchase_with_tax: Number(d.purchase_with_tax),
                             profit_percent: 0,
@@ -650,7 +701,9 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
               tab === 'requests'
                 ? 'Purchase Requests'
                 : tab === 'returns'
-                ? 'Purchase Returns'
+                ? 'Purchase Returns & Credit Notes'
+                : tab === 'near-expiry'
+                ? 'Near-Expiry Radar'
                 : 'Purchase History'
             }
             actions={
@@ -887,7 +940,17 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                                 )}
                               </td>
                               <td className="px-2 py-2 font-semibold text-slate-900 dark:text-white">
-                                {item.name}
+                                <div>{item.name}</div>
+                                {(item.free_qty > 0 || item.scheme_discount_pct > 0) && (
+                                  <div className="mt-0.5 flex flex-wrap gap-1">
+                                    {item.free_qty > 0 && (
+                                      <Badge tone="emerald">+{fmtQty(item.free_qty)} Free</Badge>
+                                    )}
+                                    {item.scheme_discount_pct > 0 && (
+                                      <Badge tone="amber">-{fmtQty(item.scheme_discount_pct)}% Sch</Badge>
+                                    )}
+                                  </div>
+                                )}
                               </td>
                               <td className="px-2 py-2 text-slate-500">{item.batch_no}</td>
                               <td className="px-2 py-2 text-right">{money(item.purchase_with_tax)}</td>
@@ -921,7 +984,23 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                                 </div>
                               </td>
                               <td className="px-2 py-2 text-right font-semibold">
-                                {money(item.purchase_with_tax * item.qty)}
+                                {(() => {
+                                  const gross = item.purchase_with_tax * item.qty;
+                                  const disc = Math.min(100, Math.max(0, item.scheme_discount_pct || 0));
+                                  const net = gross * (1 - disc / 100);
+                                  const totalQty = item.qty + (item.free_qty || 0);
+                                  const landed = totalQty > 0 ? net / totalQty : item.purchase_with_tax;
+                                  return (
+                                    <div>
+                                      <div>{money(net)}</div>
+                                      {(item.free_qty > 0 || disc > 0) && (
+                                        <div className="text-[10px] font-medium text-teal-600 dark:text-teal-400">
+                                          Eff: {money(landed)}/u
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                               </td>
                               <td className="px-2 py-2 text-center">
                                 <div className="inline-flex items-center gap-1">
@@ -1381,134 +1460,363 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
         )}
 
         {tab === 'returns' && (
-          <DataTable
-            columns={[
-              {
-                id: 'sl',
-                header: 'SL.',
-                cell: ({ row }) => <span className="font-bold">{(page - 1) * 10 + row.index + 1}</span>,
-              },
-              {
-                id: 'invoice_no',
-                header: 'Invoice No',
-                accessorKey: 'invoice_no',
-                cell: ({ row }) => <span className="font-bold">{String(row.original.invoice_no ?? '—')}</span>,
-              },
-              {
-                id: 'return_date',
-                header: 'Date',
-                accessorKey: 'return_date',
-                cell: ({ row }) => <span>{formatDateDMY(String(row.original.return_date ?? ''))}</span>,
-              },
-              {
-                id: 'name',
-                header: 'Name',
-                cell: ({ row }) => {
-                  const purchase = row.original.purchase as { party?: { name?: string } } | undefined;
-                  return (
-                    <span>
-                      {String(
-                        purchase?.party?.name ??
-                          row.original.party_name ??
-                          row.original.supplier_name ??
-                          '—',
-                      )}
+          <div className="space-y-4">
+            {returnsQuery.data?.summary && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Returned</p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">
+                    {money(returnsQuery.data.summary.total_return_amount)}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                    Pending Credit Notes ({returnsQuery.data.summary.pending_count})
+                  </p>
+                  <p className="mt-1 text-xl font-extrabold text-amber-700 dark:text-amber-300">
+                    {money(returnsQuery.data.summary.pending_amount)}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                    Settled / Adjusted ({returnsQuery.data.summary.settled_count + returnsQuery.data.summary.adjusted_count})
+                  </p>
+                  <p className="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">
+                    {money(returnsQuery.data.summary.settled_amount + returnsQuery.data.summary.adjusted_amount)}
+                  </p>
+                </div>
+              </div>
+            )}
+            <DataTable
+              columns={[
+                {
+                  id: 'sl',
+                  header: 'SL.',
+                  cell: ({ row }) => <span className="font-bold">{(page - 1) * 10 + row.index + 1}</span>,
+                },
+                {
+                  id: 'invoice_no',
+                  header: 'Return #',
+                  accessorKey: 'invoice_no',
+                  cell: ({ row }) => <span className="font-bold">{String(row.original.invoice_no ?? '—')}</span>,
+                },
+                {
+                  id: 'return_date',
+                  header: 'Date',
+                  accessorKey: 'return_date',
+                  cell: ({ row }) => <span>{formatDateDMY(String(row.original.return_date ?? ''))}</span>,
+                },
+                {
+                  id: 'name',
+                  header: 'Vendor',
+                  cell: ({ row }) => {
+                    const purchase = row.original.purchase as { party?: { name?: string } } | undefined;
+                    return (
+                      <span>
+                        {String(
+                          purchase?.party?.name ??
+                            row.original.party_name ??
+                            row.original.supplier_name ??
+                            '—',
+                        )}
+                      </span>
+                    );
+                  },
+                },
+                {
+                  id: 'return_amount',
+                  header: 'Return / CN Amt',
+                  cell: ({ row }) => {
+                    const cnAmt = Number(row.original.credit_note_amount ?? 0);
+                    const retAmt = Number(row.original.total_return_amount ?? 0);
+                    return <Badge tone="amber">{money(cnAmt > 0 ? cnAmt : retAmt)}</Badge>;
+                  },
+                },
+                {
+                  id: 'credit_note_no',
+                  header: 'Credit Note #',
+                  cell: ({ row }) => (
+                    <span className="font-mono text-xs font-semibold">
+                      {row.original.credit_note_no ? String(row.original.credit_note_no) : '—'}
                     </span>
-                  );
+                  ),
                 },
-              },
-              {
-                id: 'total',
-                header: 'Total',
-                cell: ({ row }) => {
-                  const purchase = row.original.purchase as { totalAmount?: number } | undefined;
-                  return (
-                    <span>
-                      {money(
-                        Number(
-                          purchase?.totalAmount ??
-                            row.original.total_amount ??
-                            row.original.total_return_amount ??
-                            0,
-                        ),
-                      )}
+                {
+                  id: 'credit_note_date',
+                  header: 'CN Date',
+                  cell: ({ row }) => (
+                    <span className="whitespace-nowrap text-xs">
+                      {row.original.credit_note_date ? formatDateDMY(String(row.original.credit_note_date)) : '—'}
                     </span>
-                  );
+                  ),
                 },
-              },
-              {
-                id: 'paid',
-                header: 'Paid',
-                cell: ({ row }) => {
-                  const purchase = row.original.purchase as
-                    | { paidAmount?: number; totalAmount?: number; dueAmount?: number }
-                    | undefined;
-                  const paid =
-                    purchase?.paidAmount ??
-                    row.original.paid_amount ??
-                    (purchase?.totalAmount !== undefined
-                      ? Math.max(0, Number(purchase.totalAmount) - Number(purchase.dueAmount ?? 0))
-                      : 0);
-                  return <span>{money(Number(paid))}</span>;
+                {
+                  id: 'settlement_status',
+                  header: 'Status',
+                  cell: ({ row }) => {
+                    const st = String(row.original.settlement_status ?? 'pending');
+                    return (
+                      <Badge tone={st === 'settled' ? 'emerald' : st === 'adjusted' ? 'teal' : 'amber'}>
+                        {st.charAt(0).toUpperCase() + st.slice(1)}
+                      </Badge>
+                    );
+                  },
                 },
-              },
-              {
-                id: 'return_amount',
-                header: 'Return Amount',
-                accessorKey: 'total_return_amount',
-                cell: ({ row }) => (
-                  <Badge tone="amber">{money(Number(row.original.total_return_amount ?? 0))}</Badge>
-                ),
-              },
-            ]}
-            data={(returnsQuery.data?.data ?? []).filter((r) => {
-              const d = String(r.return_date ?? r.created_at ?? '').slice(0, 10);
-              if (fromDate && d && d < fromDate) return false;
-              if (toDate && d && d > toDate) return false;
-              return true;
-            })}
-            isLoading={returnsQuery.isLoading}
-            search={search}
-            onSearchChange={(v) => {
-              setSearch(v);
-              setPage(1);
-            }}
-            searchPlaceholder="Search invoice # or vendor..."
-            meta={returnsQuery.data?.meta}
-            onPageChange={setPage}
-            toolbarExtra={
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <label className="font-semibold text-slate-500">From</label>
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
-                />
-                <label className="font-semibold text-slate-500">To</label>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
-                />
-                {(fromDate || toDate) && (
+                {
+                  id: 'cn_action',
+                  header: 'Credit Note',
+                  cell: ({ row }) => {
+                    const r = row.original;
+                    const defaultAmt = Number(r.credit_note_amount ?? 0) || Number(r.total_return_amount ?? 0);
+                    return (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setCnTarget(r);
+                          setCnNo(String(r.credit_note_no ?? ''));
+                          setCnDate(r.credit_note_date ? String(r.credit_note_date).slice(0, 10) : '');
+                          setCnAmount(String(defaultAmt));
+                          const rawSt = String(r.settlement_status ?? 'pending');
+                          setCnStatus((rawSt === 'settled' || rawSt === 'adjusted' ? rawSt : 'pending'));
+                          setCnNote(String(r.settlement_note ?? ''));
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Update CN
+                      </Button>
+                    );
+                  },
+                },
+              ]}
+              data={(returnsQuery.data?.data ?? []).filter((r) => {
+                const d = String(r.return_date ?? r.created_at ?? '').slice(0, 10);
+                if (fromDate && d && d < fromDate) return false;
+                if (toDate && d && d > toDate) return false;
+                return true;
+              })}
+              isLoading={returnsQuery.isLoading}
+              search={search}
+              onSearchChange={(v) => {
+                setSearch(v);
+                setPage(1);
+              }}
+              searchPlaceholder="Search return #, CN # or vendor..."
+              meta={returnsQuery.data?.meta}
+              onPageChange={setPage}
+              toolbarExtra={
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <select
+                    value={retStatusFilter}
+                    onChange={(e) => {
+                      setRetStatusFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-950"
+                  >
+                    <option value="">All Status</option>
+                    <option value="pending">Pending CN</option>
+                    <option value="adjusted">Adjusted</option>
+                    <option value="settled">Settled</option>
+                  </select>
+                  <label className="font-semibold text-slate-500">From</label>
+                  <input
+                    type="date"
+                    value={fromDate}
+                    onChange={(e) => setFromDate(e.target.value)}
+                    className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                  />
+                  <label className="font-semibold text-slate-500">To</label>
+                  <input
+                    type="date"
+                    value={toDate}
+                    onChange={(e) => setToDate(e.target.value)}
+                    className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                  />
+                  {(fromDate || toDate) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setFromDate('');
+                        setToDate('');
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              }
+              emptyMessage="No purchase returns recorded."
+            />
+          </div>
+        )}
+
+        {tab === 'near-expiry' && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {(
+                [
+                  {
+                    id: 'expired' as const,
+                    label: 'Expired Stock',
+                    count: nearExpiryQuery.data?.summary.expired_count ?? 0,
+                    value: nearExpiryQuery.data?.summary.expired_value ?? 0,
+                    tone: 'border-rose-300 bg-rose-50/60 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300',
+                  },
+                  {
+                    id: '30' as const,
+                    label: 'Expiring ≤ 30 Days',
+                    count: nearExpiryQuery.data?.summary.days_30_count ?? 0,
+                    value: nearExpiryQuery.data?.summary.days_30_value ?? 0,
+                    tone: 'border-amber-300 bg-amber-50/60 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300',
+                  },
+                  {
+                    id: '60' as const,
+                    label: '31 – 60 Days',
+                    count: nearExpiryQuery.data?.summary.days_60_count ?? 0,
+                    value: nearExpiryQuery.data?.summary.days_60_value ?? 0,
+                    tone: 'border-sky-300 bg-sky-50/60 text-sky-700 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300',
+                  },
+                  {
+                    id: '90' as const,
+                    label: '61 – 90 Days',
+                    count: nearExpiryQuery.data?.summary.days_90_count ?? 0,
+                    value: nearExpiryQuery.data?.summary.days_90_value ?? 0,
+                    tone: 'border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200',
+                  },
+                ]
+              ).map((card) => {
+                const active = expiryBucket === card.id;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => {
+                      setExpiryBucket(active ? 'all' : card.id);
+                      setPage(1);
+                    }}
+                    className={`rounded-2xl border p-4 text-left transition cursor-pointer ${card.tone} ${
+                      active ? 'ring-2 ring-teal-500 ring-offset-1 dark:ring-offset-slate-950' : 'hover:shadow-sm'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wide opacity-80">{card.label}</p>
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <span className="text-2xl font-extrabold">{card.count}</span>
+                      <span className="text-xs font-bold">{money(card.value)}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <DataTable<NearExpiryItem>
+              columns={[
+                {
+                  header: 'SL.',
+                  cell: ({ row }) => <span>{(page - 1) * 15 + row.index + 1}</span>,
+                },
+                {
+                  header: 'Medicine Name',
+                  cell: ({ row }) => (
+                    <div>
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {row.original.product?.productName ?? '-'}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {row.original.product?.productCode ?? ''}
+                        {row.original.product?.rack_location ? ` · Rack ${row.original.product.rack_location}` : ''}
+                      </div>
+                    </div>
+                  ),
+                },
+                { header: 'Batch No', cell: ({ row }) => <span className="font-mono text-xs">{row.original.batch_no}</span> },
+                { header: 'Expiry Date', cell: ({ row }) => <span className="whitespace-nowrap">{formatDateDMY(row.original.expire_date)}</span> },
+                {
+                  header: 'Days Left',
+                  cell: ({ row }) => {
+                    const d = row.original.days_to_expiry;
+                    return (
+                      <Badge tone={d < 0 ? 'rose' : d <= 30 ? 'amber' : 'slate'}>
+                        {d < 0 ? `Expired (${Math.abs(d)}d)` : `${d}d left`}
+                      </Badge>
+                    );
+                  },
+                },
+                { header: 'Qty', cell: ({ row }) => <span className="font-bold">{fmtQty(row.original.productStock)}</span> },
+                { header: 'Stock Value', cell: ({ row }) => <span className="font-semibold">{money(row.original.stock_value)}</span> },
+                {
+                  header: 'Last Vendor',
+                  cell: ({ row }) => {
+                    const v = row.original.last_vendor;
+                    return v?.name ? (
+                      <div className="text-xs">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">{v.name}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {v.invoiceNumber}
+                          {v.phone ? ` · ${v.phone}` : ''}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">Opening / Direct Stock</span>
+                    );
+                  },
+                },
+                {
+                  header: 'Action',
+                  id: 'expiry_action',
+                  cell: ({ row }) => {
+                    const v = row.original.last_vendor;
+                    return v?.invoiceNumber ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setSearch(v.invoiceNumber);
+                          setPage(1);
+                          navigate({ to: '/business/purchases' });
+                        }}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Find Bill
+                      </Button>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">—</span>
+                    );
+                  },
+                },
+              ]}
+              data={nearExpiryQuery.data?.data ?? []}
+              isLoading={nearExpiryQuery.isLoading}
+              search={search}
+              onSearchChange={(v) => {
+                setSearch(v);
+                setPage(1);
+              }}
+              searchPlaceholder="Search medicine or batch..."
+              meta={nearExpiryQuery.data?.meta}
+              onPageChange={setPage}
+              toolbarExtra={
+                expiryBucket !== 'all' ? (
                   <Button
                     type="button"
                     size="sm"
                     variant="secondary"
                     onClick={() => {
-                      setFromDate('');
-                      setToDate('');
+                      setExpiryBucket('all');
+                      setPage(1);
                     }}
                   >
-                    Clear
+                    Show All ≤ 90d
                   </Button>
-                )}
-              </div>
-            }
-            emptyMessage="No purchase returns recorded."
-          />
+                ) : undefined
+              }
+              emptyMessage="No expired or near-expiry batches within 90 days."
+            />
+          </div>
         )}
       </div>
 
@@ -1629,16 +1937,24 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {invoicePurchase.details?.map((d, i) => (
-                      <tr key={d.id}>
-                        <td className="py-1.5">{i + 1}</td>
-                        <td className="py-1.5 font-medium">{d.product?.productName} ({d.batch_no})</td>
-                        <td className="py-1.5 text-center">{d.quantities}</td>
-                        <td className="py-1.5 text-right">{money(d.purchase_with_tax)}</td>
-                        <td className="py-1.5 text-right">{money(0)}</td>
-                        <td className="py-1.5 text-right font-semibold">{money(d.purchase_with_tax * d.quantities)}</td>
-                      </tr>
-                    ))}
+                    {invoicePurchase.details?.map((d, i) => {
+                      const free = Number(d.free_qty ?? 0);
+                      const schDisc = Number(d.scheme_discount_pct ?? 0);
+                      const lineNet = d.purchase_with_tax * d.quantities * (1 - schDisc / 100);
+                      return (
+                        <tr key={d.id}>
+                          <td className="py-1.5">{i + 1}</td>
+                          <td className="py-1.5 font-medium">
+                            {d.product?.productName} ({d.batch_no})
+                            {free > 0 && <span className="ml-1 text-[10px] font-bold text-emerald-600">+{fmtQty(free)} Free</span>}
+                          </td>
+                          <td className="py-1.5 text-center">{fmtQty(d.quantities)}</td>
+                          <td className="py-1.5 text-right">{money(d.purchase_with_tax)}</td>
+                          <td className="py-1.5 text-right">{schDisc > 0 ? `${fmtQty(schDisc)}%` : money(0)}</td>
+                          <td className="py-1.5 text-right font-semibold">{money(lineNet)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1813,7 +2129,42 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                   </div>
                 );
               })()}
-              <Input label="Quantity" type="number" step="0.01" min={0.01} required value={mQty} onChange={(e) => setMQty(e.target.value)} />
+              <Input label="Quantity (Billed)" type="number" step="0.01" min={0.01} required value={mQty} onChange={(e) => setMQty(e.target.value)} />
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  label="Free Qty (Scheme)"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  placeholder="e.g., 1"
+                  value={mFreeQty}
+                  onChange={(e) => setMFreeQty(e.target.value)}
+                />
+                <Input
+                  label="Scheme Disc (%)"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={100}
+                  placeholder="0"
+                  value={mSchemeDisc}
+                  onChange={(e) => setMSchemeDisc(e.target.value)}
+                />
+              </div>
+              {(Number(mFreeQty || 0) > 0 || Number(mSchemeDisc || 0) > 0) && (() => {
+                const q = Math.max(0, Number(mQty || 0));
+                const free = Math.max(0, Number(mFreeQty || 0));
+                const disc = Math.min(100, Math.max(0, Number(mSchemeDisc || 0)));
+                const unitCost = Number(mPurIncl || 0);
+                const payable = q * unitCost * (1 - disc / 100);
+                const totalStock = q + free;
+                const landed = totalStock > 0 ? payable / totalStock : unitCost;
+                return (
+                  <div className="sm:col-span-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    Total Stock Added: <strong>{fmtQty(totalStock)}</strong> ({fmtQty(q)} + {fmtQty(free)} Free) &bull; Payable: <strong>{money(payable)}</strong> &bull; True Landed Cost: <strong>{money(landed)}/unit</strong>
+                  </div>
+                );
+              })()}
               <Input
                 label="Purchase Price (Excl. GST)"
                 type="number"
@@ -1860,6 +2211,67 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
         )}
       </Modal>
 
+      <Modal
+        open={Boolean(cnTarget)}
+        onClose={() => setCnTarget(null)}
+        title={`Credit Note Settlement — ${String(cnTarget?.invoice_no ?? '')}`}
+        subtitle={String((cnTarget?.purchase as { party?: { name?: string } } | undefined)?.party?.name ?? 'Vendor')}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            cnMut.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="Credit Note No"
+              placeholder="e.g., CN-2026-045"
+              value={cnNo}
+              onChange={(e) => setCnNo(e.target.value)}
+            />
+            <Input
+              label="Credit Note Date"
+              type="date"
+              value={cnDate}
+              onChange={(e) => setCnDate(e.target.value)}
+            />
+            <Input
+              label="Credit Note Amount"
+              type="number"
+              step="0.01"
+              min={0}
+              value={cnAmount}
+              onChange={(e) => setCnAmount(e.target.value)}
+            />
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Settlement Status
+              </label>
+              <select
+                value={cnStatus}
+                onChange={(e) => setCnStatus(e.target.value as 'pending' | 'settled' | 'adjusted')}
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+              >
+                <option value="pending">Pending</option>
+                <option value="adjusted">Adjusted in Bill</option>
+                <option value="settled">Settled / Refunded</option>
+              </select>
+            </div>
+          </div>
+          <Input
+            label="Settlement Note"
+            placeholder="e.g., Adjusted against Invoice #INV-884"
+            value={cnNote}
+            onChange={(e) => setCnNote(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setCnTarget(null)}>Cancel</Button>
+            <Button type="submit" loading={cnMut.isPending}>Save Credit Note</Button>
+          </div>
+        </form>
+      </Modal>
       <Modal open={supModal} onClose={() => setSupModal(false)} title="Quick Add Vendor">
         <form
           onSubmit={(e: FormEvent) => {

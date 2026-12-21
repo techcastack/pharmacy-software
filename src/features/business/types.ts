@@ -203,8 +203,59 @@ export interface StorePurchase {
     product_id: number;
     batch_no: string;
     quantities: number;
+    free_qty?: number;
+    scheme_discount_pct?: number;
+    effective_landed_cost?: number;
     purchase_with_tax: number;
     sales_price: number;
     product?: { id: number; productName: string } | null;
   }[];
+}
+
+export interface NearExpirySummary {
+  expired_count: number;
+  expired_value: number;
+  days_30_count: number;
+  days_30_value: number;
+  days_60_count: number;
+  days_60_value: number;
+  days_90_count: number;
+  days_90_value: number;
+}
+
+export interface NearExpiryItem {
+  id: number;
+  product_id: number;
+  batch_no: string;
+  expire_date: string;
+  days_to_expiry: number;
+  productStock: number;
+  purchase_with_tax: number;
+  sales_price: number;
+  stock_value: number;
+  product?: {
+    id: number;
+    productName: string;
+    productCode?: string | null;
+    rack_location?: string | null;
+    drug_schedule?: string | null;
+    unit?: { id: number; unitName: string } | null;
+  } | null;
+  last_vendor?: {
+    purchase_id: number;
+    invoiceNumber: string;
+    party_id: number | null;
+    name: string | null;
+    phone: string | null;
+  } | null;
+}
+
+export interface PurchaseReturnSummary {
+  total_return_amount: number;
+  pending_count: number;
+  pending_amount: number;
+  settled_count: number;
+  settled_amount: number;
+  adjusted_count: number;
+  adjusted_amount: number;
 }
