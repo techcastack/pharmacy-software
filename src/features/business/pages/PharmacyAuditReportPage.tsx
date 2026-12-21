@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Download,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AppShell, BUSINESS_NAV } from '@/layouts/AppShell';
 import { Button } from '@/components/ui/Button';
+import { bizKeys, fetchLiveAudit } from '@/features/business/api';
 import {
   AUDIT_METADATA,
   INITIAL_BILLING_INTEGRITY,
@@ -23,10 +25,14 @@ import {
   INITIAL_INVENTORY_VARIANCE,
   computeReverseGst,
   type AuditStatus,
+  type BillingIntegrityRow,
+  type CancelledInvoiceRow,
   type CapaRow,
   type ChecklistItem,
   type ComplianceAnswer,
   type DrugSchedule,
+  type ExpiryStockRow,
+  type InventoryVarianceRow,
   type VarianceType,
 } from '@/features/business/auditReportData';
 
@@ -127,8 +133,9 @@ const tdClass =
   'border-b border-r border-slate-100 px-2.5 py-2 text-[13px] text-slate-800 align-top last:border-r-0 dark:border-slate-800/80 dark:text-slate-200';
 
 export function PharmacyAuditReportPage() {
-  const [fromDate, setFromDate] = useState('2026-12-01');
-  const [toDate, setToDate] = useState('2026-12-19');
+  const [fromDate, setFromDate] = useState('2026-01-01');
+  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [useLiveData, setUseLiveData] = useState(true);
   const [branch, setBranch] = useState('All Branches');
   const [schedule, setSchedule] = useState<'All' | DrugSchedule>('All');
   const [varianceFilter, setVarianceFilter] = useState<'All' | VarianceType>('All');
@@ -137,11 +144,48 @@ export function PharmacyAuditReportPage() {
   const [checklist, setChecklist] = useState<ChecklistItem[]>(INITIAL_CHECKLIST);
   const [capaRows, setCapaRows] = useState<CapaRow[]>(INITIAL_CAPA);
 
+  const liveAuditQuery = useQuery({
+    queryKey: bizKeys.liveAudit({ from_date: fromDate, to_date: toDate }),
+    queryFn: () => fetchLiveAudit({ from_date: fromDate, to_date: toDate }),
+    enabled: useLiveData,
+  });
+
+  const activeMeta =
+    useLiveData && liveAuditQuery.data?.metadata
+      ? {
+          ...AUDIT_METADATA,
+          facilityName: liveAuditQuery.data.metadata.facilityName,
+          dlNumber: liveAuditQuery.data.metadata.dlNumber,
+          gstin: liveAuditQuery.data.metadata.gstin,
+        }
+      : AUDIT_METADATA;
+
+  const sourceInventory = (
+    useLiveData && liveAuditQuery.data
+      ? (liveAuditQuery.data.section_a_inventory as unknown as InventoryVarianceRow[])
+      : INITIAL_INVENTORY_VARIANCE
+  );
+  const sourceBilling = (
+    useLiveData && liveAuditQuery.data
+      ? (liveAuditQuery.data.section_b_billing as unknown as BillingIntegrityRow[])
+      : INITIAL_BILLING_INTEGRITY
+  );
+  const sourceCancelled = (
+    useLiveData && liveAuditQuery.data
+      ? (liveAuditQuery.data.section_c_cancelled as unknown as CancelledInvoiceRow[])
+      : INITIAL_CANCELLED_INVOICES
+  );
+  const sourceExpiry = (
+    useLiveData && liveAuditQuery.data
+      ? (liveAuditQuery.data.section_d_expiry as unknown as ExpiryStockRow[])
+      : INITIAL_EXPIRY_STOCK
+  );
+
   const q = search.trim().toLowerCase();
 
   // Filtered Section A: Inventory Variance
   const inventoryRows = useMemo(() => {
-    return INITIAL_INVENTORY_VARIANCE.map((r) => {
+    return sourceInventory.map((r) => {
       const systemClosing = r.openingStock + r.purchasesGrn - r.sales;
       const varianceQty = r.physicalQty - systemClosing;
       const varianceValue = varianceQty * r.mrp;
@@ -149,7 +193,7 @@ export function PharmacyAuditReportPage() {
         varianceQty < 0 ? 'Shortage' : varianceQty > 0 ? 'Surplus' : 'Matched';
       return { ...r, systemClosing, varianceQty, varianceValue, varianceType };
     }).filter((r) => {
-      if (branch !== 'All Branches' && r.branch !== branch) return false;
+      if (!useLiveData && branch !== 'All Branches' && r.branch !== branch) return false;
       if (schedule !== 'All' && r.schedule !== schedule) return false;
       if (varianceFilter !== 'All' && r.varianceType !== varianceFilter) return false;
       if (
@@ -162,41 +206,41 @@ export function PharmacyAuditReportPage() {
       }
       return true;
     });
-  }, [branch, schedule, varianceFilter, q]);
+  }, [sourceInventory, useLiveData, branch, schedule, varianceFilter, q]);
 
   // Filtered Section B: Billing Integrity (with MRP-inclusive reverse GST)
   const billingRows = useMemo(() => {
-    return INITIAL_BILLING_INTEGRITY.map((r) => ({ ...r, gst: computeReverseGst(r) })).filter((r) => {
-      if (branch !== 'All Branches' && r.branch !== branch) return false;
+    return sourceBilling.map((r) => ({ ...r, gst: computeReverseGst(r) })).filter((r) => {
+      if (!useLiveData && branch !== 'All Branches' && r.branch !== branch) return false;
       if (q && !r.invoiceNo.toLowerCase().includes(q) && !r.remarks.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [branch, q]);
+  }, [sourceBilling, useLiveData, branch, q]);
 
   // Filtered Section C: Cancelled / Voided / Edited
   const cancelledRows = useMemo(() => {
-    return INITIAL_CANCELLED_INVOICES.filter((r) => {
-      if (branch !== 'All Branches' && r.branch !== branch) return false;
+    return sourceCancelled.filter((r) => {
+      if (!useLiveData && branch !== 'All Branches' && r.branch !== branch) return false;
       if (q && !r.invoiceNo.toLowerCase().includes(q) && !r.reason.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [branch, q]);
+  }, [sourceCancelled, useLiveData, branch, q]);
 
   // Filtered Section D: Expired / Near-Expiry / Damaged
   const expiryRows = useMemo(() => {
-    return INITIAL_EXPIRY_STOCK.filter((r) => {
-      if (branch !== 'All Branches' && r.branch !== branch) return false;
+    return sourceExpiry.filter((r) => {
+      if (!useLiveData && branch !== 'All Branches' && r.branch !== branch) return false;
       if (schedule !== 'All' && r.schedule !== schedule) return false;
       if (q && !r.medicineName.toLowerCase().includes(q) && !r.batchNo.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [branch, schedule, q]);
+  }, [sourceExpiry, useLiveData, branch, schedule, q]);
 
   // Filtered Section F: Cold Chain
   const coldChainRows = useMemo(() => {
@@ -452,6 +496,23 @@ export function PharmacyAuditReportPage() {
               </h1>
             </div>
             <StatusPill label={`Audit Status: ${overallAuditStatus}`} tone={overallAuditStatus} />
+            <button
+              type="button"
+              onClick={() => setUseLiveData((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold cursor-pointer ${
+                useLiveData
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+              title="Toggle between live MySQL store data and demo preview"
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${useLiveData ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+              {useLiveData
+                ? liveAuditQuery.isFetching
+                  ? 'Loading Live...'
+                  : 'Live MySQL Data'
+                : 'Demo Data'}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -568,7 +629,7 @@ export function PharmacyAuditReportPage() {
                 Facility Name
               </p>
               <p className="mt-0.5 font-bold text-slate-900 dark:text-white">
-                {AUDIT_METADATA.facilityName}
+                {activeMeta.facilityName}
               </p>
             </div>
             <div>
@@ -576,7 +637,7 @@ export function PharmacyAuditReportPage() {
                 Drug Licence (DL) Number
               </p>
               <p className="mt-0.5 font-bold text-slate-900 dark:text-white">
-                {AUDIT_METADATA.dlNumber}
+                {activeMeta.dlNumber}
               </p>
             </div>
             <div>
@@ -584,7 +645,7 @@ export function PharmacyAuditReportPage() {
                 GSTIN
               </p>
               <p className="mt-0.5 font-bold text-slate-900 dark:text-white">
-                {AUDIT_METADATA.gstin}
+                {activeMeta.gstin}
               </p>
             </div>
             <div>

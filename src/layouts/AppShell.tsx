@@ -163,6 +163,7 @@ export const BUSINESS_NAV: NavItem[] = [
       { label: 'Expenses', to: '/business/accounting/expenses', moduleKey: 'expenses' },
       { label: 'Categories', to: '/business/accounting/categories', moduleKey: 'incomes' },
       { label: 'Loss & Profit', to: '/business/accounting/loss-profit', moduleKey: 'incomes' },
+      { label: 'Cash Shifts / Handover', to: '/business/shifts', moduleKey: 'incomes' },
     ],
   },
   {

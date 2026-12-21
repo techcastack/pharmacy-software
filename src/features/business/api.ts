@@ -42,8 +42,18 @@ export const bizKeys = {
     ['business', 'loss-profit', params] as const,
   report: (
     type: string,
-    params: { page: number; search: string; from_date: string; to_date: string; gst_filter?: string },
+    params: {
+      page: number;
+      search: string;
+      from_date: string;
+      to_date: string;
+      gst_filter?: string;
+      schedule?: string;
+    },
   ) => ['business', 'report', type, params] as const,
+  liveAudit: (params: { from_date: string; to_date: string }) =>
+    ['business', 'audit-live', params] as const,
+  shifts: (page: number) => ['business', 'shifts', page] as const,
   staff: ['business', 'staff'] as const,
   paymentTypes: ['business', 'payment-types'] as const,
   taxes: ['business', 'taxes'] as const,
@@ -418,11 +428,76 @@ export async function fetchLossProfit(params: { from_date: string; to_date: stri
 // Reports
 export async function fetchBusinessReport(
   type: string,
-  params: { page: number; search: string; from_date: string; to_date: string; gst_filter?: string },
+  params: {
+    page: number;
+    search: string;
+    from_date: string;
+    to_date: string;
+    gst_filter?: string;
+    schedule?: string;
+  },
 ) {
   const { data } = await api.get<
     Paginated<Record<string, unknown>> & { type: string; summary: Record<string, number> }
   >(`/spa/business/reports/${type}`, { params });
+  return data;
+}
+
+export async function fetchLiveAudit(params: { from_date: string; to_date: string }) {
+  const { data } = await api.get<{
+    metadata: {
+      facilityName: string;
+      dlNumber: string;
+      gstin: string;
+      address: string;
+      phone: string;
+    };
+    section_a_inventory: Array<Record<string, unknown>>;
+    section_b_billing: Array<Record<string, unknown>>;
+    section_c_cancelled: Array<Record<string, unknown>>;
+    section_d_expiry: Array<Record<string, unknown>>;
+  }>('/spa/business/reports/audit-live', { params });
+  return data;
+}
+
+// Cash Shifts & Day-End Handover
+export interface CashShiftRecord {
+  id: number;
+  user_id: number;
+  opened_at: string;
+  closed_at: string | null;
+  opening_cash: number;
+  cash_sales: number;
+  upi_sales: number;
+  card_sales: number;
+  other_sales: number;
+  cash_returns: number;
+  expected_cash: number;
+  counted_cash: number | null;
+  variance: number;
+  status: 'open' | 'closed';
+  notes: string | null;
+  bill_count?: number;
+  user?: { id: number; name: string } | null;
+}
+
+export async function fetchCashShifts(page: number) {
+  const { data } = await api.get<
+    Paginated<CashShiftRecord> & {
+      current_shift: CashShiftRecord | null;
+      summary: { closed_shifts: number; net_variance: number };
+    }
+  >('/spa/business/shifts', { params: { page } });
+  return data;
+}
+
+export async function openCashShift(payload: { opening_cash: number; notes?: string }) {
+  const { data } = await api.post('/spa/business/shifts/open', payload);
+  return data;
+}
+
+export async function closeCashShift(id: number, payload: { counted_cash: number; notes?: string }) {
+  const { data } = await api.post(`/spa/business/shifts/${id}/close`, payload);
   return data;
 }
 

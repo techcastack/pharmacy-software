@@ -463,6 +463,16 @@ const businessLossProfitRoute = createRoute({
   component: () => <AccountingLazy initialTab="loss-profit" />,
 });
 
+const businessShiftsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/shifts',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: lazyRouteComponent(
+    () => import('@/features/business/pages/ShiftHandoverPage'),
+    'ShiftHandoverPage',
+  ),
+});
+
 const businessReportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/business/reports',
@@ -588,6 +598,7 @@ const routeTree = rootRoute.addChildren([
   businessExpensesRoute,
   businessAccCategoriesRoute,
   businessLossProfitRoute,
+  businessShiftsRoute,
   businessReportsRoute,
   businessAuditReportRoute,
   businessSettingsRoute,

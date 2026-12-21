@@ -142,6 +142,20 @@ const REPORT_GROUPS = [
         tone: 'bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400',
       },
       {
+        id: 'gstr1',
+        label: 'GSTR-1 / HSN Summary',
+        desc: 'HSN-wise GST filing summary with taxable value, CGST, SGST, IGST, and CSV export.',
+        icon: FileText,
+        tone: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
+      },
+      {
+        id: 'schedule-register',
+        label: 'Schedule H1 / X Register',
+        desc: 'Drug Inspector register of dispensed Schedule H, H1, and X medicines with prescriber logs.',
+        icon: ShieldCheck,
+        tone: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
+      },
+      {
         id: 'audit',
         label: 'Pharmacy Audit Report',
         desc: 'Drug Inspector compliance checklist, variance log, GST integrity & CAPA.',
@@ -164,6 +178,7 @@ export function ReportsPage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [gstFilter, setGstFilter] = useState<'all' | 'gst' | 'non_gst'>('all');
+  const [schedFilter, setSchedFilter] = useState<'ALL' | 'H1' | 'X' | 'H'>('ALL');
 
   const type = activeReport ?? 'sales';
   const activeMeta = ALL_REPORTS.find((r) => r.id === activeReport);
@@ -175,6 +190,7 @@ export function ReportsPage() {
       from_date: fromDate,
       to_date: toDate,
       ...(type === 'gst' ? { gst_filter: gstFilter } : {}),
+      ...(type === 'schedule-register' ? { schedule: schedFilter } : {}),
     }),
     queryFn: () =>
       fetchBusinessReport(type, {
@@ -183,6 +199,7 @@ export function ReportsPage() {
         from_date: fromDate,
         to_date: toDate,
         ...(type === 'gst' ? { gst_filter: gstFilter } : {}),
+        ...(type === 'schedule-register' ? { schedule: schedFilter } : {}),
       }),
     enabled: Boolean(activeReport),
   });
@@ -511,6 +528,38 @@ export function ReportsPage() {
                       { id: 'total_gst', header: 'Total GST', cell: ({ row }) => <span className="font-bold text-teal-600">{money(Number(row.original.total_gst ?? 0))}</span> },
                       { id: 'net_total', header: 'Net Total', cell: ({ row }) => <span className="font-bold">{money(Number(row.original.net_total ?? 0))}</span> },
                     ];
+                  case 'gstr1':
+                    return [
+                      slCol,
+                      { id: 'hsn_code', header: 'HSN Code', cell: ({ row }) => <span className="font-mono font-bold">{String(row.original.hsn_code ?? 'UNASSIGNED')}</span> },
+                      { id: 'gst_rate', header: 'GST Rate', cell: ({ row }) => <Badge tone="teal">{String(row.original.gst_rate ?? 0)}%</Badge> },
+                      { id: 'total_qty', header: 'Total Qty', cell: ({ row }) => String(row.original.total_qty ?? 0) },
+                      { id: 'taxable_value', header: 'Taxable Value', cell: ({ row }) => money(Number(row.original.taxable_value ?? 0)) },
+                      { id: 'cgst', header: 'CGST', cell: ({ row }) => money(Number(row.original.cgst ?? 0)) },
+                      { id: 'sgst', header: 'SGST', cell: ({ row }) => money(Number(row.original.sgst ?? 0)) },
+                      { id: 'igst', header: 'IGST', cell: ({ row }) => money(Number(row.original.igst ?? 0)) },
+                      { id: 'total_gst', header: 'Total Tax', cell: ({ row }) => <span className="font-bold text-teal-600">{money(Number(row.original.total_gst ?? 0))}</span> },
+                      { id: 'invoice_value', header: 'Invoice Value', cell: ({ row }) => <span className="font-bold">{money(Number(row.original.invoice_value ?? 0))}</span> },
+                    ];
+                  case 'schedule-register':
+                    return [
+                      slCol,
+                      { id: 'saleDate', header: 'Date', cell: ({ row }) => formatDateDMY(String(row.original.saleDate ?? '')) },
+                      { id: 'invoiceNumber', header: 'Invoice No', cell: ({ row }) => <span className="font-bold">{String(row.original.invoiceNumber ?? '—')}</span> },
+                      {
+                        id: 'drug_schedule',
+                        header: 'Schedule',
+                        cell: ({ row }) => {
+                          const s = String(row.original.drug_schedule ?? 'H');
+                          return <Badge tone={s === 'X' ? 'rose' : 'amber'}>Sch {s}</Badge>;
+                        },
+                      },
+                      { id: 'productName', header: 'Medicine Name', cell: ({ row }) => <span className="font-semibold">{String(row.original.productName ?? '—')}</span> },
+                      { id: 'batch_no', header: 'Batch / Exp', cell: ({ row }) => <span className="text-xs">{String(row.original.batch_no ?? '—')} / {row.original.expire_date ? formatDateDMY(String(row.original.expire_date)) : '—'}</span> },
+                      { id: 'quantities', header: 'Qty', cell: ({ row }) => `${String(row.original.quantities ?? 0)} ${String(row.original.sale_unit_type ?? 'strip')}` },
+                      { id: 'patient_name', header: 'Patient', cell: ({ row }) => String(row.original.patient_name ?? '—') },
+                      { id: 'prescriber_name', header: 'Prescriber / Doctor', cell: ({ row }) => <span className="text-xs">{String(row.original.prescriber_name ?? '—')} ({String(row.original.prescriber_reg_no ?? '—')})</span> },
+                    ];
                   case 'expired':
                   default:
                     return [
@@ -548,6 +597,22 @@ export function ReportsPage() {
               onPageChange={setPage}
               toolbarExtra={
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {type === 'schedule-register' && (
+                    <select
+                      value={schedFilter}
+                      onChange={(e) => {
+                        setSchedFilter(e.target.value as 'ALL' | 'H1' | 'X' | 'H');
+                        setPage(1);
+                      }}
+                      aria-label="Filter Drug Schedule"
+                      className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      <option value="ALL">All (H / H1 / X)</option>
+                      <option value="H1">Schedule H1</option>
+                      <option value="X">Schedule X</option>
+                      <option value="H">Schedule H</option>
+                    </select>
+                  )}
                   {type === 'gst' && (
                     <select
                       value={gstFilter}

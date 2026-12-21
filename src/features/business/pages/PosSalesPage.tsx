@@ -151,6 +151,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
   const [received, setReceived] = useState('');
   const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [printAfterSave, setPrintAfterSave] = useState(false);
+  const [rxPatientName, setRxPatientName] = useState('');
+  const [rxAgeGender, setRxAgeGender] = useState('');
+  const [prescriberName, setPrescriberName] = useState('');
+  const [prescriberRegNo, setPrescriberRegNo] = useState('');
 
   // Modals
   const [batchProduct, setBatchProduct] = useState<StoreProduct | null>(null);
@@ -204,6 +208,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
         shipping_charge: Number(shipping || 0),
         receive_amount: received === '' ? grandTotal : Number(received),
         saleDate: billDate,
+        rx_patient_name: rxPatientName.trim() || undefined,
+        rx_patient_age_gender: rxAgeGender.trim() || undefined,
+        prescriber_name: prescriberName.trim() || undefined,
+        prescriber_reg_no: prescriberRegNo.trim() || undefined,
         items: cart.map((c) => ({
           product_id: c.product_id,
           stock_id: c.stock_id,
@@ -220,6 +228,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
       setMsg(res.message);
       setCart([]);
       setReceived('');
+      setRxPatientName('');
+      setRxAgeGender('');
+      setPrescriberName('');
+      setPrescriberRegNo('');
       if (res.business_settings) setInvoiceSettings(res.business_settings);
       if (printAfterSave) setInvoiceSale(res.data);
       setPrintAfterSave(false);
@@ -428,6 +440,17 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
   const changeAmt = Math.max(0, receiveNum - grandTotal);
   const dueAmt = Math.max(0, grandTotal - receiveNum);
 
+  const scheduledItemsInCart = useMemo(
+    () =>
+      cart.filter(
+        (c) => c.drug_schedule === 'H1' || c.drug_schedule === 'X' || c.drug_schedule === 'H',
+      ),
+    [cart],
+  );
+  const hasStrictSchedule = scheduledItemsInCart.some(
+    (c) => c.drug_schedule === 'H1' || c.drug_schedule === 'X',
+  );
+
   const resetPos = () => {
     setCart([]);
     setPartyId('');
@@ -435,6 +458,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
     setDiscountVal('0');
     setShipping('0');
     setReceived('');
+    setRxPatientName('');
+    setRxAgeGender('');
+    setPrescriberName('');
+    setPrescriberRegNo('');
     setBillDate(new Date().toISOString().slice(0, 10));
   };
 
@@ -1203,6 +1230,52 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                   </div>
                 </div>
               </div>
+
+              {scheduledItemsInCart.length > 0 && (
+                <div
+                  className={`space-y-2 rounded-xl border p-3 text-xs ${
+                    hasStrictSchedule
+                      ? 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30'
+                      : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/40'
+                  }`}
+                >
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {hasStrictSchedule
+                      ? 'Schedule H1 / X Register Details (Required for Drug Inspector Log)'
+                      : 'Prescription Details (Schedule H — Optional)'}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      placeholder="Patient Name"
+                      value={rxPatientName}
+                      onChange={(e) => setRxPatientName(e.target.value)}
+                      className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Age / Gender (e.g., 34/M)"
+                      value={rxAgeGender}
+                      onChange={(e) => setRxAgeGender(e.target.value)}
+                      className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Prescriber / Doctor Name"
+                      value={prescriberName}
+                      onChange={(e) => setPrescriberName(e.target.value)}
+                      className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Doctor Reg. No"
+                      value={prescriberRegNo}
+                      onChange={(e) => setPrescriberRegNo(e.target.value)}
+                      className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <Button
