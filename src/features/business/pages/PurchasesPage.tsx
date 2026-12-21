@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Calculator, Check, Eye, FileText, MessageCircle, Minus, MoreVertical, Package, Pencil, Plus, Printer, RotateCcw, Search, Trash2, UserPlus, X } from 'lucide-react';
+import { Calculator, Check, Download, Eye, FileText, MessageCircle, Minus, MoreVertical, Package, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Upload, UserPlus, X } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -32,6 +32,7 @@ import {
   fetchPurchaseReturns,
   fetchPurchases,
   fetchPurchasesInit,
+  importPurchaseCsv,
   saveParty,
   updatePurchaseReturnSettlement,
 } from '@/features/business/api';
@@ -144,6 +145,34 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
   const [cnAmount, setCnAmount] = useState('');
   const [cnStatus, setCnStatus] = useState<'pending' | 'settled' | 'adjusted'>('pending');
   const [cnNote, setCnNote] = useState('');
+  const [csvModal, setCsvModal] = useState(false);
+  const [csvPartyId, setCsvPartyId] = useState<number | ''>('');
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+
+  const csvMut = useMutation({
+    mutationFn: () => importPurchaseCsv(Number(csvPartyId), csvFile!),
+    onSuccess: (res) => {
+      setErr(null);
+      setMsg(res.message);
+      setCsvModal(false);
+      setCsvFile(null);
+      qc.invalidateQueries({ queryKey: ['business', 'purchases'] });
+      qc.invalidateQueries({ queryKey: ['business', 'stocks'] });
+    },
+    onError: (e) => setErr(extractApiError(e)),
+  });
+
+  const downloadSamplePurchaseCsv = () => {
+    const csv =
+      'product_name,batch_no,qty,free_qty,scheme_discount_pct,purchase_price,sales_price,expire_date,mfg_date,hsn_code\nParacetamol 650mg,D-201,10,1,0,20.00,32.00,2027-12-31,2026-01-15,30049099\n';
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'distributor-purchase-sample.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const [supModal, setSupModal] = useState(false);
   const [supName, setSupName] = useState('');
   const [supPhone, setSupPhone] = useState('');
@@ -718,13 +747,21 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                   New Purchase Request
                 </Button>
               ) : (
-                <Link
-                  to="/business/purchases/new"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-teal-500"
-                >
-                  <Plus className="h-4 w-4" />
-                  Purchase Entry
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  {tab === 'list' && (
+                    <Button type="button" size="sm" variant="secondary" onClick={() => setCsvModal(true)}>
+                      <Upload className="h-4 w-4" />
+                      Import CSV
+                    </Button>
+                  )}
+                  <Link
+                    to="/business/purchases/new"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-teal-500"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Purchase Entry
+                  </Link>
+                </div>
               )
             }
           />
@@ -2269,6 +2306,38 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setCnTarget(null)}>Cancel</Button>
             <Button type="submit" loading={cnMut.isPending}>Save Credit Note</Button>
+          </div>
+        </form>
+      </Modal>
+      <Modal open={csvModal} onClose={() => setCsvModal(false)} title="Import Distributor Purchase Bill (CSV / XLSX)">
+        <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (csvPartyId && csvFile) csvMut.mutate(); }} className="space-y-4">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-500">Supports free_qty (10+1), scheme_discount_pct, batch_no, expiry &amp; HSN.</span>
+            <Button type="button" size="sm" variant="secondary" onClick={downloadSamplePurchaseCsv}>
+              <Download className="h-3.5 w-3.5" /> Sample CSV
+            </Button>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Vendor *</label>
+            <select required value={csvPartyId} onChange={(e) => setCsvPartyId(e.target.value ? Number(e.target.value) : '')} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950">
+              <option value="">Select Vendor</option>
+              {(initQuery.data?.suppliers ?? []).map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+          <input
+            type="file"
+            required
+            accept=".csv,.xlsx,.xls"
+            onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
+            className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-xl file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-teal-700"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setCsvModal(false)}>Cancel</Button>
+            <Button type="submit" disabled={!csvPartyId || !csvFile} loading={csvMut.isPending}>
+              <Upload className="h-4 w-4" /> Import &amp; Update Stock
+            </Button>
           </div>
         </form>
       </Modal>

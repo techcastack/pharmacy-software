@@ -54,6 +54,8 @@ export const bizKeys = {
   liveAudit: (params: { from_date: string; to_date: string }) =>
     ['business', 'audit-live', params] as const,
   shifts: (page: number) => ['business', 'shifts', page] as const,
+  refills: (params: { page: number; search: string; bucket: string }) =>
+    ['business', 'refills', params] as const,
   staff: ['business', 'staff'] as const,
   paymentTypes: ['business', 'payment-types'] as const,
   taxes: ['business', 'taxes'] as const,
@@ -498,6 +500,54 @@ export async function openCashShift(payload: { opening_cash: number; notes?: str
 
 export async function closeCashShift(id: number, payload: { counted_cash: number; notes?: string }) {
   const { data } = await api.post(`/spa/business/shifts/${id}/close`, payload);
+  return data;
+}
+
+// Distributor CSV Purchase Import
+export async function importPurchaseCsv(partyId: number, file: File) {
+  const fd = new FormData();
+  fd.append('party_id', String(partyId));
+  fd.append('file', file);
+  const { data } = await api.post<{ message: string }>('/spa/business/purchases/import-csv', fd, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
+// Chronic Refill Reminders
+export interface RefillReminderRecord {
+  id: number;
+  customer_name: string;
+  phone: string;
+  medicine_summary: string;
+  refill_interval_days: number;
+  next_refill_date: string;
+  last_reminded_at: string | null;
+  status: string;
+  notes: string | null;
+}
+
+export async function fetchRefillReminders(params: { page: number; search: string; bucket: string }) {
+  const { data } = await api.get<
+    Paginated<RefillReminderRecord> & {
+      summary: { overdue: number; due_today: number; upcoming_7d: number; active_total: number };
+    }
+  >('/spa/business/refills', { params });
+  return data;
+}
+
+export async function createRefillReminder(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/refills', payload);
+  return data;
+}
+
+export async function markRefillReminded(id: number, advance = false) {
+  const { data } = await api.patch(`/spa/business/refills/${id}/mark-reminded`, { advance });
+  return data;
+}
+
+export async function deleteRefillReminder(id: number) {
+  const { data } = await api.delete(`/spa/business/refills/${id}`);
   return data;
 }
 

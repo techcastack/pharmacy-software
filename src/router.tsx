@@ -518,6 +518,13 @@ const businessDuesRoute = createRoute({
   component: () => <PartiesDuesLazy initialTab="dues" />,
 });
 
+const businessRefillsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/refills',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: lazyRouteComponent(() => import('@/features/business/pages/RefillRemindersPage'), 'RefillRemindersPage'),
+});
+
 const AccountingLazy = lazyRouteComponent(() => import('@/features/business/pages/AccountingPage'), 'AccountingPage');
 
 const businessAccountingRoute = createRoute({
@@ -690,6 +697,7 @@ const routeTree = rootRoute.addChildren([
   businessCustomersRoute,
   businessSuppliersRoute,
   businessDuesRoute,
+  businessRefillsRoute,
   businessAccountingRoute,
   businessExpensesRoute,
   businessAccCategoriesRoute,

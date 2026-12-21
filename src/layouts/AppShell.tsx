@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -169,6 +169,7 @@ export const BUSINESS_NAV: NavItem[] = [
       { label: 'Customers', to: '/business/customers', moduleKey: 'parties' },
       { label: 'Vendors', to: '/business/suppliers', moduleKey: 'parties' },
       { label: 'Pending Settlements', to: '/business/parties/dues', moduleKey: 'dues' },
+      { label: 'Refill Reminders', to: '/business/refills', moduleKey: 'parties' },
     ],
   },
   {
@@ -242,8 +243,40 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const navRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (isAdmin) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (e.key === 'F2') {
+        e.preventDefault();
+        navigate({ to: '/business/pos' });
+      } else if (e.key === 'F4') {
+        e.preventDefault();
+        navigate({ to: '/business/purchases/new' });
+      } else if (e.key === 'F8') {
+        e.preventDefault();
+        navigate({ to: '/business' });
+      } else if (e.key === '?' && !isInput) {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setShortcutsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAdmin, navigate]);
 
   useLayoutEffect(() => {
     try {
@@ -729,6 +762,22 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
                           <HelpCircle className="h-4 w-4 text-slate-400" />
                           Help &amp; Support
                         </Link>
+                        {!isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProfileOpen(false);
+                              setShortcutsOpen(true);
+                            }}
+                            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <HelpCircle className="h-4 w-4 text-teal-500" />
+                              Shortcuts
+                            </span>
+                            <kbd className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 dark:border-slate-700">?</kbd>
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={isLoggingOut}
@@ -749,6 +798,35 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
           <main className="flex-1 px-4 py-3 sm:px-6 sm:py-4 lg:px-8">{children}</main>
         </div>
       </div>
+
+      {shortcutsOpen && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs" onClick={() => setShortcutsOpen(false)}>
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Keyboard Shortcuts (Fast Counter)</h3>
+              <button type="button" onClick={() => setShortcutsOpen(false)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 space-y-2 text-xs">
+              {[
+                { key: 'F2', desc: 'Open Sale Bill (POS)' },
+                { key: 'F4', desc: 'Open Purchase Entry' },
+                { key: 'F8', desc: 'Go to Store Dashboard' },
+                { key: '?', desc: 'Toggle this shortcuts cheat-sheet' },
+                { key: 'Esc', desc: 'Close modal / popup' },
+              ].map((s) => (
+                <div key={s.key} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                  <span className="text-slate-700 dark:text-slate-300">{s.desc}</span>
+                  <kbd className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                    {s.key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
