@@ -57,7 +57,14 @@ export interface StockBatch {
 export interface StoreProduct {
   id: number;
   productName: string;
+  composition_salt?: string | null;
   productCode: string | null;
+  hsn_code?: string | null;
+  drug_schedule?: 'General' | 'H' | 'H1' | 'X' | string | null;
+  rack_location?: string | null;
+  pack_size?: number;
+  loose_unit_name?: string | null;
+  allow_loose_sale?: boolean;
   category_id: number | null;
   unit_id: number | null;
   type_id: number | null;
@@ -139,6 +146,8 @@ export interface StoreSaleDetail {
   igst_percent?: number;
   igst_amount?: number;
   quantities: number;
+  sale_unit_type?: 'strip' | 'loose' | string;
+  pack_size?: number;
   product?: { id: number; productName: string; productCode?: string | null } | null;
 }
 

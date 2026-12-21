@@ -93,6 +93,14 @@ export async function deleteProduct(id: number) {
   return data;
 }
 
+export async function fetchProductSubstitutes(productId: number) {
+  const { data } = await api.get<{
+    composition_salt: string | null;
+    data: StoreProduct[];
+  }>(`/spa/business/products/${productId}/substitutes`);
+  return data;
+}
+
 export async function fetchStocks(params: { page: number; search: string; expired: boolean }) {
   const { data } = await api.get<Paginated<StockBatch>>('/spa/business/stocks', {
     params: { ...params, expired: params.expired ? 1 : 0 },

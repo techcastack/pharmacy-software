@@ -87,6 +87,13 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
   const [pProfit, setPProfit] = useState('0');
   const [pDealer, setPDealer] = useState('0');
   const [pMfgDate, setPMfgDate] = useState('');
+  const [pSalt, setPSalt] = useState('');
+  const [pHsn, setPHsn] = useState('');
+  const [pSchedule, setPSchedule] = useState<'General' | 'H' | 'H1' | 'X'>('General');
+  const [pRack, setPRack] = useState('');
+  const [pPackSize, setPPackSize] = useState('1');
+  const [pLooseUnit, setPLooseUnit] = useState('Tablet');
+  const [pAllowLoose, setPAllowLoose] = useState(false);
 
   // Add Stock modal
   const [stockTarget, setStockTarget] = useState<StoreProduct | null>(null);
@@ -178,6 +185,13 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
       if (pShelf) fd.append('shelf', pShelf);
       if (pDetails) fd.append('medicine_details', pDetails);
       fd.append('tax_type', pTaxType.toLowerCase());
+      fd.append('composition_salt', pSalt.trim());
+      fd.append('hsn_code', pHsn.trim());
+      fd.append('drug_schedule', pSchedule);
+      fd.append('rack_location', pRack.trim());
+      fd.append('pack_size', String(Math.max(1, Number(pPackSize || 1))));
+      fd.append('loose_unit_name', pLooseUnit.trim());
+      fd.append('allow_loose_sale', pAllowLoose ? '1' : '0');
       if (pImage) fd.append('image', pImage);
       if (!editingProd) {
         if (pBatch) fd.append('batch_no', pBatch);
@@ -313,6 +327,13 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
     setPStock('0');
     setPExpire('');
     setPImage(null);
+    setPSalt('');
+    setPHsn('');
+    setPSchedule('General');
+    setPRack('');
+    setPPackSize('1');
+    setPLooseUnit('Tablet');
+    setPAllowLoose(false);
     setProdModal(true);
   };
 
@@ -331,6 +352,13 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
     setPSale(String(p.sales_price ?? 0));
     setPWholesale(String(p.wholesale_price ?? 0));
     setPImage(null);
+    setPSalt(p.composition_salt ?? '');
+    setPHsn(p.hsn_code ?? '');
+    setPSchedule((['General', 'H', 'H1', 'X'].includes(String(p.drug_schedule)) ? p.drug_schedule : 'General') as 'General' | 'H' | 'H1' | 'X');
+    setPRack(p.rack_location ?? '');
+    setPPackSize(String(Math.max(1, Number(p.pack_size ?? 1))));
+    setPLooseUnit(p.loose_unit_name ?? 'Tablet');
+    setPAllowLoose(Boolean(p.allow_loose_sale));
     setProdModal(true);
   };
 
@@ -359,15 +387,35 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
       },
       {
         header: 'Product Name',
-        cell: ({ row }) => (
-          <button
-            type="button"
-            onClick={() => setViewProd(row.original)}
-            className="text-left font-semibold text-teal-600 hover:underline dark:text-teal-400 cursor-pointer"
-          >
-            {row.original.productName}
-          </button>
-        ),
+        cell: ({ row }) => {
+          const p = row.original;
+          const sch = p.drug_schedule && p.drug_schedule !== 'General' ? p.drug_schedule : null;
+          return (
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setViewProd(p)}
+                  className="text-left font-semibold text-teal-600 hover:underline dark:text-teal-400 cursor-pointer"
+                >
+                  {p.productName}
+                </button>
+                {sch && (
+                  <Badge tone={sch === 'X' ? 'rose' : 'amber'}>
+                    Sch {sch}
+                  </Badge>
+                )}
+              </div>
+              {(p.composition_salt || p.rack_location) && (
+                <p className="text-[11px] text-slate-500">
+                  {p.composition_salt}
+                  {p.composition_salt && p.rack_location ? ' · ' : ''}
+                  {p.rack_location ? `Rack ${p.rack_location}` : ''}
+                </p>
+              )}
+            </div>
+          );
+        },
       },
       {
         header: 'Code',
@@ -391,7 +439,7 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
       {
         header: 'Stock',
         cell: ({ row }) => {
-          const total = row.original.stocks_sum_product_stock ?? 0;
+          const total = parseFloat(Number(row.original.stocks_sum_product_stock ?? 0).toFixed(2));
           return <Badge tone={total <= (row.original.alert_qty ?? 0) ? 'amber' : 'emerald'}>{total}</Badge>;
         },
       },
@@ -559,7 +607,7 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
       },
       { header: 'Purchase Price', cell: ({ row }) => money(row.original.purchase_with_tax) },
       { header: 'Sale Price', cell: ({ row }) => money(row.original.sales_price) },
-      { header: 'Stock', cell: ({ row }) => <Badge tone="teal">{row.original.productStock}</Badge> },
+      { header: 'Stock', cell: ({ row }) => <Badge tone="teal">{parseFloat(Number(row.original.productStock ?? 0).toFixed(2))}</Badge> },
       {
         header: 'Expired Date',
         cell: ({ row }) => {
@@ -740,7 +788,7 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
                 if (!existing) {
                   grouped.set(s.product_id, { ...s, _batches: [s] });
                 } else {
-                  existing.productStock += s.productStock;
+                  existing.productStock = parseFloat((Number(existing.productStock) + Number(s.productStock)).toFixed(4));
                   existing._batches.push(s);
                 }
               });
@@ -1002,6 +1050,72 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
           </div>
 
           <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+              Pharmacy Details (V2)
+            </h4>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <Input
+                  label="Composition / Salt"
+                  placeholder="e.g., Paracetamol 500mg + Caffeine 65mg"
+                  value={pSalt}
+                  onChange={(e) => setPSalt(e.target.value)}
+                />
+              </div>
+              <Input
+                label="HSN Code"
+                placeholder="e.g., 30049099"
+                value={pHsn}
+                onChange={(e) => setPHsn(e.target.value)}
+              />
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  Drug Schedule
+                </label>
+                <select
+                  value={pSchedule}
+                  onChange={(e) => setPSchedule(e.target.value as 'General' | 'H' | 'H1' | 'X')}
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <option value="General">General (OTC)</option>
+                  <option value="H">Schedule H</option>
+                  <option value="H1">Schedule H1</option>
+                  <option value="X">Schedule X (Narcotic)</option>
+                </select>
+              </div>
+              <Input
+                label="Rack / Shelf Location"
+                placeholder="e.g., A-12"
+                value={pRack}
+                onChange={(e) => setPRack(e.target.value)}
+              />
+              <Input
+                label="Pack Size (Units/Strip)"
+                type="number"
+                min={1}
+                placeholder="e.g., 10"
+                value={pPackSize}
+                onChange={(e) => setPPackSize(e.target.value)}
+              />
+              <Input
+                label="Loose Unit Name"
+                placeholder="e.g., Tablet, Capsule, ML"
+                value={pLooseUnit}
+                onChange={(e) => setPLooseUnit(e.target.value)}
+              />
+              <label className="flex items-center gap-2.5 self-end rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 sm:col-span-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pAllowLoose}
+                  onChange={(e) => setPAllowLoose(e.target.checked)}
+                  className="h-4 w-4 rounded accent-teal-600"
+                />
+                Allow Loose Unit Sale in Sale Bill (auto-deducts fractional strip stock)
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white">Product Price, Stock</h4>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -1182,7 +1296,7 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
                 },
               },
               { header: 'Sale Price', cell: ({ row }) => money(row.original.sales_price) },
-              { header: 'Stock', cell: ({ row }) => <Badge tone="teal">{row.original.productStock}</Badge> },
+              { header: 'Stock', cell: ({ row }) => <Badge tone="teal">{parseFloat(Number(row.original.productStock ?? 0).toFixed(2))}</Badge> },
               {
                 header: 'Expired Date',
                 cell: ({ row }) => {
@@ -1231,6 +1345,12 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
               <div><span className="text-slate-500">Purchase Price:</span> <strong className="block">{money(viewProd.purchase_with_tax)}</strong></div>
               <div><span className="text-slate-500">Sale Price:</span> <strong className="block">{money(viewProd.sales_price)}</strong></div>
               <div><span className="text-slate-500">Wholesale Price:</span> <strong className="block">{money(viewProd.wholesale_price ?? viewProd.sales_price)}</strong></div>
+              <div><span className="text-slate-500">Composition / Salt:</span> <strong className="block">{viewProd.composition_salt || '-'}</strong></div>
+              <div><span className="text-slate-500">HSN Code:</span> <strong className="block">{viewProd.hsn_code || '-'}</strong></div>
+              <div><span className="text-slate-500">Drug Schedule:</span> <strong className="block">{viewProd.drug_schedule || 'General'}</strong></div>
+              <div><span className="text-slate-500">Rack Location:</span> <strong className="block">{viewProd.rack_location || '-'}</strong></div>
+              <div><span className="text-slate-500">Pack Size:</span> <strong className="block">{viewProd.pack_size ?? 1} {viewProd.loose_unit_name || 'unit(s)'}</strong></div>
+              <div><span className="text-slate-500">Loose Sale:</span> <strong className="block">{viewProd.allow_loose_sale ? 'Allowed' : 'Strip only'}</strong></div>
             </div>
             <div className="flex justify-end">
               <Button type="button" variant="secondary" onClick={() => setViewProd(null)}>Close</Button>

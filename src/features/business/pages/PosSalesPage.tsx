@@ -17,6 +17,7 @@ import {
   createSaleReturn,
   deleteSale,
   fetchPosInit,
+  fetchProductSubstitutes,
   fetchSaleReturns,
   fetchSales,
   saveParty,
@@ -41,7 +42,26 @@ interface CartLine {
   qty: number;
   gst_rate: number;
   discount: number;
+  sale_unit_type: 'strip' | 'loose';
+  pack_size: number;
+  loose_unit_name?: string | null;
+  allow_loose_sale?: boolean;
+  base_strip_price: number;
+  base_strip_stock: number;
+  drug_schedule?: string | null;
+  rack_location?: string | null;
 }
+
+const fmtStock = (n: number) => parseFloat(Number(n || 0).toFixed(2));
+
+const sortFefo = <T extends { expire_date?: string | null; id: number }>(batches: T[]): T[] => {
+  return [...batches].sort((a, b) => {
+    const aExp = a.expire_date ? new Date(a.expire_date).getTime() : Number.POSITIVE_INFINITY;
+    const bExp = b.expire_date ? new Date(b.expire_date).getTime() : Number.POSITIVE_INFINITY;
+    if (aExp !== bExp) return aExp - bExp;
+    return a.id - b.id;
+  });
+};
 
 export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
   const qc = useQueryClient();
@@ -75,6 +95,14 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
             qty: Number(c.qty ?? 1),
             gst_rate: Number(c.gst_rate ?? 0),
             discount: Number(c.discount ?? 0),
+            sale_unit_type: c.sale_unit_type === 'loose' ? 'loose' : 'strip',
+            pack_size: Math.max(1, Number(c.pack_size ?? 1)),
+            loose_unit_name: c.loose_unit_name ?? null,
+            allow_loose_sale: Boolean(c.allow_loose_sale),
+            base_strip_price: Number(c.base_strip_price ?? c.price ?? 0),
+            base_strip_stock: Number(c.base_strip_stock ?? c.maxQty ?? 9999),
+            drug_schedule: c.drug_schedule ?? null,
+            rack_location: c.rack_location ?? null,
           })),
         );
         setMsg(`Loaded ${draft.invoiceNumber ?? 'invoice'} into POS.`);
@@ -127,6 +155,9 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
   // Modals
   const [batchProduct, setBatchProduct] = useState<StoreProduct | null>(null);
   const [batchSearch, setBatchSearch] = useState('');
+  const [subTarget, setSubTarget] = useState<StoreProduct | null>(null);
+  const [subLoading, setSubLoading] = useState(false);
+  const [subList, setSubList] = useState<StoreProduct[]>([]);
   const [openActionSale, setOpenActionSale] = useState<{ id: number; top: number; left: number } | null>(null);
   const [paymentsSale, setPaymentsSale] = useState<StoreSale | null>(null);
   const [invoiceSale, setInvoiceSale] = useState<StoreSale | null>(null);
@@ -180,6 +211,8 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
           price: c.price,
           gst_rate: Number(c.gst_rate || 0),
           discount: Number(c.discount || 0),
+          sale_unit_type: c.sale_unit_type,
+          pack_size: c.pack_size,
         })),
       }),
     onSuccess: (res) => {
@@ -229,16 +262,34 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
   });
 
   const filteredProducts = useMemo(() => {
+    const q = posSearch.trim().toLowerCase();
     return (posInitQuery.data?.products ?? []).filter((p) => {
       const matchesCat = !posCat || p.category_id === posCat;
       const matchesMfg = !posMfg || p.manufacturer_id === posMfg;
       const matchesSearch =
-        !posSearch ||
-        p.productName.toLowerCase().includes(posSearch.toLowerCase()) ||
-        (p.productCode ?? '').toLowerCase().includes(posSearch.toLowerCase());
+        !q ||
+        p.productName.toLowerCase().includes(q) ||
+        (p.productCode ?? '').toLowerCase().includes(q) ||
+        (p.composition_salt ?? '').toLowerCase().includes(q) ||
+        (p.hsn_code ?? '').toLowerCase().includes(q) ||
+        (p.rack_location ?? '').toLowerCase().includes(q);
       return matchesCat && matchesMfg && matchesSearch;
     });
   }, [posInitQuery.data, posCat, posMfg, posSearch]);
+
+  const openSubstitutes = async (prod: StoreProduct) => {
+    setSubTarget(prod);
+    setSubList([]);
+    setSubLoading(true);
+    try {
+      const res = await fetchProductSubstitutes(prod.id);
+      setSubList(res.data ?? []);
+    } catch (e) {
+      setErr(extractApiError(e));
+    } finally {
+      setSubLoading(false);
+    }
+  };
 
   const addBatchToCart = (prod: StoreProduct, stockId: number) => {
     const stock = prod.stocks?.find((s) => s.id === stockId);
@@ -261,11 +312,20 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
       batchGstRate = Number(matchedTax?.rate ?? 0);
     }
 
+    const baseStripStock = Number(stock.productStock);
+    const baseStripPrice = Number(stock.sales_price);
+    const packSize = Math.max(1, Number(prod.pack_size ?? 1));
+    const allowLoose = Boolean(prod.allow_loose_sale) && packSize > 1;
+    // Default to strip if at least 1 whole strip is available; otherwise auto-switch to loose if enabled
+    const defaultMode: 'strip' | 'loose' = baseStripStock >= 1 || !allowLoose ? 'strip' : 'loose';
+    const unitPrice = defaultMode === 'loose' ? Math.round((baseStripPrice / packSize) * 100) / 100 : baseStripPrice;
+    const maxQty = defaultMode === 'loose' ? Math.floor(baseStripStock * packSize) : fmtStock(baseStripStock);
+
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.stock_id === stock.id);
       if (idx >= 0) {
         const next = [...prev];
-        if (next[idx].qty < stock.productStock) {
+        if (next[idx].qty < next[idx].maxQty) {
           next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
         }
         return next;
@@ -278,14 +338,53 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
           name: prod.productName,
           image: prod.images?.[0] ?? null,
           batch_no: stock.batch_no,
-          maxQty: stock.productStock,
-          price: Number(stock.sales_price),
+          maxQty,
+          price: unitPrice,
           qty: 1,
           gst_rate: batchGstRate,
           discount: 0,
+          sale_unit_type: defaultMode,
+          pack_size: packSize,
+          loose_unit_name: prod.loose_unit_name ?? 'Tablet',
+          allow_loose_sale: allowLoose,
+          base_strip_price: baseStripPrice,
+          base_strip_stock: baseStripStock,
+          drug_schedule: prod.drug_schedule ?? null,
+          rack_location: prod.rack_location ?? null,
         },
       ];
     });
+  };
+
+  const toggleCartLineUnit = (stockId: number, mode: 'strip' | 'loose') => {
+    setCart((prev) =>
+      prev.map((c) => {
+        if (c.stock_id !== stockId || c.sale_unit_type === mode) return c;
+        if (mode === 'loose') {
+          const maxLoose = Math.floor(c.base_strip_stock * c.pack_size);
+          if (maxLoose < 1) return c;
+          return {
+            ...c,
+            sale_unit_type: 'loose',
+            price: Math.round((c.base_strip_price / c.pack_size) * 100) / 100,
+            maxQty: maxLoose,
+            qty: Math.max(1, Math.min(maxLoose, Math.round(c.qty))),
+          };
+        }
+        const maxStrip = Math.floor(c.base_strip_stock);
+        if (maxStrip < 1) {
+          setErr(`Only ${fmtStock(c.base_strip_stock)} strip in stock for batch ${c.batch_no}. Sell as loose units.`);
+          return c;
+        }
+        return {
+          ...c,
+          sale_unit_type: 'strip',
+          price: c.base_strip_price,
+          maxQty: maxStrip,
+          qty: Math.max(1, Math.min(maxStrip, Math.round(c.qty))),
+        };
+      }),
+    );
   };
 
   const cartSummary = useMemo(() => {
@@ -616,16 +715,24 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                 ) : (
                   filteredProducts.map((p) => {
                     const thumb = assetUrl(p.images?.[0]);
-                    const batches = p.stocks ?? [];
+                    const batches = sortFefo(p.stocks ?? []);
                     const firstPrice = batches[0]?.sales_price ?? p.sales_price;
+                    const sch = p.drug_schedule && p.drug_schedule !== 'General' ? p.drug_schedule : null;
                     return (
-                      <button
+                      <div
                         key={p.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => setBatchProduct(p)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setBatchProduct(p);
+                          }
+                        }}
                         className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-left transition-all hover:border-teal-500 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 cursor-pointer"
                       >
-                        <div>
+                        <div className="relative">
                           {thumb ? (
                             <img
                               src={thumb}
@@ -637,6 +744,22 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                               <Package className="h-6 w-6" />
                             </div>
                           )}
+                          {sch && (
+                            <span
+                              className={`absolute left-1.5 top-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold shadow-sm ${
+                                sch === 'X'
+                                  ? 'bg-rose-600 text-white'
+                                  : 'bg-amber-500 text-white'
+                              }`}
+                            >
+                              Sch {sch}
+                            </span>
+                          )}
+                          {p.rack_location && (
+                            <span className="absolute right-1.5 top-1.5 rounded-md bg-slate-900/75 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                              Rack {p.rack_location}
+                            </span>
+                          )}
                         </div>
                         <div className="flex flex-1 flex-col justify-between p-2">
                           <div>
@@ -644,17 +767,31 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                               {p.productName}
                             </p>
                             <p className="truncate text-[11px] text-slate-500">
-                              {p.category?.categoryName || p.productCode}
+                              {p.composition_salt || p.category?.categoryName || p.productCode}
                             </p>
                           </div>
-                          <div className="mt-1.5 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[11px] dark:border-slate-800">
-                            <span className="font-bold text-teal-600">{money(firstPrice)}</span>
-                            <Badge tone="slate">
-                              {batches.length} {batches.length === 1 ? 'batch' : 'batches'}
-                            </Badge>
+                          <div className="mt-1.5 space-y-1.5 border-t border-slate-100 pt-1.5 text-[11px] dark:border-slate-800">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-teal-600">{money(firstPrice)}</span>
+                              <Badge tone="slate">
+                                {batches.length} {batches.length === 1 ? 'batch' : 'batches'}
+                              </Badge>
+                            </div>
+                            {p.composition_salt && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openSubstitutes(p);
+                                }}
+                                className="w-full rounded-lg border border-teal-200 bg-teal-50/70 px-2 py-0.5 text-[10px] font-semibold text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300 cursor-pointer"
+                              >
+                                Substitutes
+                              </button>
+                            )}
                           </div>
                         </div>
-                      </button>
+                      </div>
                     );
                   })
                 )}
@@ -777,8 +914,43 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                                   </div>
                                 )}
                               </td>
-                              <td className="px-2 py-2 font-semibold text-slate-900 dark:text-white">
-                                {item.name}
+                              <td className="px-2 py-2">
+                                <div className="space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1 font-semibold text-slate-900 dark:text-white">
+                                    <span>{item.name}</span>
+                                    {item.drug_schedule && item.drug_schedule !== 'General' && (
+                                      <Badge tone={item.drug_schedule === 'X' ? 'rose' : 'amber'}>
+                                        Sch {item.drug_schedule}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  {item.allow_loose_sale && item.pack_size > 1 && (
+                                    <div className="inline-flex overflow-hidden rounded-md border border-slate-200 text-[10px] font-semibold dark:border-slate-700">
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleCartLineUnit(item.stock_id, 'strip')}
+                                        className={`px-1.5 py-0.5 cursor-pointer ${
+                                          item.sale_unit_type === 'strip'
+                                            ? 'bg-teal-600 text-white'
+                                            : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300'
+                                        }`}
+                                      >
+                                        Strip
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleCartLineUnit(item.stock_id, 'loose')}
+                                        className={`px-1.5 py-0.5 cursor-pointer ${
+                                          item.sale_unit_type === 'loose'
+                                            ? 'bg-teal-600 text-white'
+                                            : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300'
+                                        }`}
+                                      >
+                                        {item.loose_unit_name || 'Loose'} (1/{item.pack_size})
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
                               </td>
                               <td className="px-2 py-2 text-slate-500 whitespace-nowrap">{item.batch_no}</td>
                               <td className="px-2 py-2 text-right whitespace-nowrap">{money(item.price)}</td>
@@ -895,7 +1067,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                                         : 'text-slate-400'
                                     }`}
                                   >
-                                    Stock: {item.maxQty}
+                                    Stock: {fmtStock(item.maxQty)}{' '}
+                                    {item.sale_unit_type === 'loose'
+                                      ? (item.loose_unit_name || 'unit').toLowerCase()
+                                      : 'strip'}
                                   </span>
                                 </div>
                               </td>
@@ -1282,7 +1457,17 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
           setBatchSearch('');
         }}
         title={`Select Batch — ${batchProduct?.productName ?? ''}`}
-        subtitle={batchProduct?.category?.categoryName || batchProduct?.productCode || undefined}
+        subtitle={
+          [
+            batchProduct?.composition_salt || batchProduct?.category?.categoryName || batchProduct?.productCode,
+            batchProduct?.rack_location ? `Rack: ${batchProduct.rack_location}` : null,
+            batchProduct?.drug_schedule && batchProduct.drug_schedule !== 'General'
+              ? `Schedule ${batchProduct.drug_schedule}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || undefined
+        }
         maxWidth="xl"
       >
         <div className="space-y-3">
@@ -1310,7 +1495,7 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {(batchProduct?.stocks ?? [])
+                {sortFefo(batchProduct?.stocks ?? [])
                   .filter(
                     (st) =>
                       !batchSearch.trim() ||
@@ -1330,7 +1515,10 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                     >
                       <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{idx + 1}</td>
                       <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
-                        {batchProduct?.productName} ({st.batch_no})
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{batchProduct?.productName} ({st.batch_no})</span>
+                          {idx === 0 && <Badge tone="emerald">FEFO</Badge>}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
                         {formatDateDMY(st.expire_date)}
@@ -1338,7 +1526,7 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                       <td className="px-4 py-3 text-right font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
                         {money(costPrice)}
                       </td>
-                      <td className="px-4 py-3 text-center font-semibold whitespace-nowrap">{st.productStock}</td>
+                      <td className="px-4 py-3 text-center font-semibold whitespace-nowrap">{fmtStock(st.productStock)}</td>
                       <td className="px-4 py-3 text-right font-semibold text-teal-600 whitespace-nowrap">
                         {money(st.sales_price)}
                       </td>
@@ -1352,6 +1540,67 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
             </table>
           </div>
         </div>
+      </Modal>
+
+      {/* Salt / Generic Substitutes Modal */}
+      <Modal
+        open={Boolean(subTarget)}
+        onClose={() => setSubTarget(null)}
+        title={`Substitutes — ${subTarget?.productName ?? ''}`}
+        subtitle={subTarget?.composition_salt ? `Salt: ${subTarget.composition_salt}` : undefined}
+        maxWidth="lg"
+      >
+        {subLoading ? (
+          <p className="py-8 text-center text-sm text-slate-500">Searching in-stock alternatives...</p>
+        ) : subList.length === 0 ? (
+          <p className="py-8 text-center text-sm text-slate-500">
+            No in-stock substitutes found with the same composition / salt.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {subList.map((alt) => {
+              const fefoBatch = sortFefo(alt.stocks ?? [])[0];
+              const totalStock = (alt.stocks ?? []).reduce((sum, s) => sum + Number(s.productStock ?? 0), 0);
+              return (
+                <div
+                  key={alt.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-slate-900 dark:text-white">{alt.productName}</span>
+                      {alt.rack_location && <Badge tone="slate">Rack {alt.rack_location}</Badge>}
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {alt.manufacterer?.name || alt.category?.categoryName || alt.productCode}
+                      {fefoBatch ? ` · Exp: ${formatDateDMY(fefoBatch.expire_date)}` : ''}
+                      {` · Stock: ${fmtStock(totalStock)}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-teal-600">
+                      {money(fefoBatch?.sales_price ?? alt.sales_price)}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!fefoBatch}
+                      onClick={() => {
+                        if (fefoBatch) {
+                          addBatchToCart(alt, fefoBatch.id);
+                          setMsg(`Added substitute ${alt.productName} (${fefoBatch.batch_no}).`);
+                          setSubTarget(null);
+                        }
+                      }}
+                    >
+                      Add to Cart
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Modal>
 
       {/* View Payments Modal */}
@@ -1503,6 +1752,14 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                           qty: Number(c.qty ?? 1),
                           gst_rate: Number(c.gst_rate ?? 0),
                           discount: Number(c.discount ?? 0),
+                          sale_unit_type: c.sale_unit_type === 'loose' ? 'loose' : 'strip',
+                          pack_size: Math.max(1, Number(c.pack_size ?? 1)),
+                          loose_unit_name: c.loose_unit_name ?? null,
+                          allow_loose_sale: Boolean(c.allow_loose_sale),
+                          base_strip_price: Number(c.base_strip_price ?? c.price ?? 0),
+                          base_strip_stock: Number(c.base_strip_stock ?? c.maxQty ?? 9999),
+                          drug_schedule: c.drug_schedule ?? null,
+                          rack_location: c.rack_location ?? null,
                         })),
                       );
                       setTaxMode(d.taxMode ?? 'cgst_sgst');
