@@ -4,15 +4,22 @@ import type {
   HmsAppointment,
   HmsDepartment,
   HmsDoctor,
+  HmsIpdAdmission,
+  HmsNursingNote,
   HmsOpdMeta,
   HmsOverview,
   HmsPatient,
   HmsPrescription,
+  HmsWard,
 } from './types';
 
 export const hmsKeys = {
   overview: ['hms', 'overview'] as const,
   opdMeta: ['hms', 'opd', 'meta'] as const,
+  ipdBoard: ['hms', 'ipd', 'board'] as const,
+  admissions: (params: { page: number; search: string; status?: string }) =>
+    ['hms', 'admissions', params] as const,
+  admissionNotes: (id: number) => ['hms', 'admissions', id, 'notes'] as const,
   departments: (params: { page: number; search: string }) => ['hms', 'departments', params] as const,
   doctors: (params: { page: number; search: string; department_id?: number | '' }) =>
     ['hms', 'doctors', params] as const,
@@ -186,5 +193,75 @@ export async function fetchHmsRxPosPayload(rxId: number) {
     matched_items: Array<Record<string, unknown>>;
     unmatched_items: Array<{ medicine_name: string; qty: number; reason: string }>;
   }>(`/spa/business/hms/prescriptions/${rxId}/pos-payload`);
+  return data;
+}
+
+// IPD Wards, Beds Board, Admissions & Nursing Notes
+export async function fetchHmsIpdBoard() {
+  const { data } = await api.get<{
+    summary: {
+      total_wards: number;
+      total_beds: number;
+      available_beds: number;
+      occupied_beds: number;
+      maintenance_beds: number;
+      occupancy_pct: number;
+    };
+    wards: HmsWard[];
+    patients: { id: number; uhid: string; name: string; gender: string; age: number | null }[];
+    doctors: { id: number; name: string; specialization: string | null }[];
+  }>('/spa/business/hms/ipd/board');
+  return data;
+}
+
+export async function createHmsWard(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/wards', payload);
+  return data;
+}
+
+export async function deleteHmsWard(id: number) {
+  const { data } = await api.delete(`/spa/business/hms/wards/${id}`);
+  return data;
+}
+
+export async function createHmsBed(payload: { ward_id: number; bed_no: string }) {
+  const { data } = await api.post('/spa/business/hms/beds', payload);
+  return data;
+}
+
+export async function toggleHmsBedStatus(id: number) {
+  const { data } = await api.patch(`/spa/business/hms/beds/${id}/status`);
+  return data;
+}
+
+export async function fetchHmsAdmissions(params: { page: number; search: string; status?: string }) {
+  const { data } = await api.get<Paginated<HmsIpdAdmission>>('/spa/business/hms/admissions', {
+    params: { ...params, status: params.status || undefined },
+  });
+  return data;
+}
+
+export async function admitHmsPatient(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/admissions', payload);
+  return data;
+}
+
+export async function transferHmsAdmission(id: number, payload: { new_bed_id: number; reason?: string }) {
+  const { data } = await api.post(`/spa/business/hms/admissions/${id}/transfer`, payload);
+  return data;
+}
+
+export async function dischargeHmsAdmission(id: number, payload: { discharge_summary?: string }) {
+  const { data } = await api.post(`/spa/business/hms/admissions/${id}/discharge`, payload);
+  return data;
+}
+
+export async function fetchHmsNursingNotes(admissionId: number) {
+  const { data } = await api.get<{ data: HmsNursingNote[] }>(`/spa/business/hms/admissions/${admissionId}/notes`);
+  return data.data;
+}
+
+export async function createHmsNursingNote(admissionId: number, payload: Record<string, unknown>) {
+  const { data } = await api.post(`/spa/business/hms/admissions/${admissionId}/notes`, payload);
   return data;
 }

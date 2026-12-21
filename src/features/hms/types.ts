@@ -122,3 +122,55 @@ export interface HmsOpdMeta {
   patients: { id: number; uhid: string; name: string; phone: string | null; gender: string; age: number | null }[];
   products: { id: number; productName: string; composition_salt: string | null; productCode: string | null; sales_price: number; drug_schedule: string | null; pack_size: number; loose_unit_name: string | null; allow_loose_sale: boolean; stocks_sum_product_stock?: number }[];
 }
+
+export interface HmsIpdAdmission {
+  id: number;
+  business_id: number;
+  admission_no: string;
+  patient_id: number;
+  doctor_id: number;
+  ward_id: number;
+  bed_id: number;
+  admitted_at: string;
+  discharged_at: string | null;
+  admission_reason: string | null;
+  diagnosis: string | null;
+  advance_amount: number;
+  status: 'admitted' | 'discharged' | string;
+  discharge_summary: string | null;
+  patient?: { id: number; uhid: string; name: string; phone?: string | null; gender: string; age: number | null; blood_group?: string | null; allergies?: string | null } | null;
+  doctor?: { id: number; name: string; specialization?: string | null } | null;
+  ward?: { id: number; name: string; ward_type?: string; daily_rate?: number } | null;
+  bed?: { id: number; bed_no: string } | null;
+}
+
+export interface HmsBed {
+  id: number;
+  business_id: number;
+  ward_id: number;
+  bed_no: string;
+  status: 'available' | 'occupied' | 'maintenance' | string;
+  current_admission_id: number | null;
+  current_admission?: HmsIpdAdmission | null;
+}
+
+export interface HmsWard {
+  id: number;
+  business_id: number;
+  name: string;
+  ward_type: string;
+  floor: string | null;
+  daily_rate: number;
+  status: boolean;
+  beds: HmsBed[];
+}
+
+export interface HmsNursingNote {
+  id: number;
+  admission_id: number;
+  note_type: 'vital' | 'progress' | 'medication' | 'round' | string;
+  vitals: { bp?: string | null; pulse?: string | null; temp?: string | null; spo2?: string | null } | null;
+  note: string;
+  recorded_by: string | null;
+  recorded_at: string;
+}
