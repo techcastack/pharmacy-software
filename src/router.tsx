@@ -313,6 +313,20 @@ const hmsHousekeepingRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/hms/pages/HmsHousekeepingPage'), 'HmsHousekeepingPage'),
 });
 
+const hmsVisitorsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/hms/visitors',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: lazyRouteComponent(() => import('@/features/hms/pages/HmsVisitorPassesPage'), 'HmsVisitorPassesPage'),
+});
+
+const hmsHelpdeskRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/hms/helpdesk',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: lazyRouteComponent(() => import('@/features/hms/pages/HmsHelpdeskLogsPage'), 'HmsHelpdeskLogsPage'),
+});
+
 const HmsCoreLazy = lazyRouteComponent(() => import('@/features/hms/pages/HmsCorePage'), 'HmsCorePage');
 
 const hmsPatientsRoute = createRoute({
@@ -334,6 +348,13 @@ const hmsDepartmentsRoute = createRoute({
   path: '/business/hms/departments',
   beforeLoad: ({ context }) => requireBusiness(context.queryClient),
   component: () => <HmsCoreLazy initialTab="departments" />,
+});
+
+const hmsAppointmentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/hms/appointments',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: lazyRouteComponent(() => import('@/features/hms/pages/HmsAppointmentsPage'), 'HmsAppointmentsPage'),
 });
 
 const HmsOpdLazy = lazyRouteComponent(() => import('@/features/hms/pages/HmsOpdPage'), 'HmsOpdPage');
@@ -690,6 +711,9 @@ const routeTree = rootRoute.addChildren([
   businessDashboardRoute,
   hmsDashboardRoute,
   hmsHousekeepingRoute,
+  hmsVisitorsRoute,
+  hmsHelpdeskRoute,
+  hmsAppointmentsRoute,
   hmsPatientsRoute,
   hmsDoctorsRoute,
   hmsDepartmentsRoute,

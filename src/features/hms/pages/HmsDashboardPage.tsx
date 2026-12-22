@@ -5,6 +5,8 @@ import {
   BedDouble,
   ClipboardList,
   FlaskConical,
+  IdCard,
+  PhoneCall,
   Pill,
   Sparkles,
   Stethoscope,
@@ -151,6 +153,74 @@ function HmsDashboardInner() {
             <Sparkles className="h-7 w-7 text-teal-500 opacity-80" />
           </Link>
         </div>
+
+        {/* Front Office Live Alerts */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Link
+            to="/business/hms/visitors"
+            className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-4 hover:border-teal-500 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-900 dark:text-white">Visitors Inside Now</p>
+              <p className="mt-0.5 text-2xl font-extrabold text-emerald-600">{k?.visitors_inside ?? 0}</p>
+              <p className="text-[11px] text-slate-500">{k?.visitors_today ?? 0} passes given today</p>
+            </div>
+            <IdCard className="h-8 w-8 text-emerald-500 opacity-80" />
+          </Link>
+
+          <Link
+            to="/business/hms/helpdesk"
+            className={`flex items-center justify-between rounded-2xl border bg-white p-4 hover:border-teal-500 dark:bg-slate-900 ${
+              (k?.urgent_open_logs ?? 0) > 0
+                ? 'border-rose-300 bg-rose-50/40 dark:border-rose-900/60'
+                : 'border-slate-200/80 dark:border-slate-800'
+            }`}
+          >
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-900 dark:text-white">Open Calls &amp; Complaints</p>
+              <p className="mt-0.5 text-2xl font-extrabold text-amber-600">
+                {k?.open_complaints ?? 0} <span className="text-sm font-medium text-slate-400">complaints</span>
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {(k?.urgent_open_logs ?? 0) > 0 ? (
+                  <span className="font-semibold text-rose-600">{k?.urgent_open_logs} urgent note(s) waiting!</span>
+                ) : (
+                  'No urgent pending items'
+                )}
+              </p>
+            </div>
+            <PhoneCall className="h-8 w-8 text-rose-500 opacity-80" />
+          </Link>
+        </div>
+
+        {(q.data?.urgent_logs ?? []).length > 0 && (
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Open Front Desk Notes</h3>
+              <Link to="/business/hms/helpdesk" className="text-xs font-semibold text-teal-600 hover:underline">
+                View All
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {(q.data?.urgent_logs ?? []).slice(0, 3).map((lg) => (
+                <div
+                  key={lg.id}
+                  className="flex items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900 dark:text-white">{lg.subject}</p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {lg.name} {lg.assigned_to ? `→ ${lg.assigned_to}` : ''}
+                    </p>
+                  </div>
+                  <Badge tone={lg.priority === 'urgent' ? 'rose' : 'amber'}>
+                    {lg.priority === 'urgent' ? 'Urgent' : lg.log_type}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* 7-Day Trend + Queue & Admissions */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

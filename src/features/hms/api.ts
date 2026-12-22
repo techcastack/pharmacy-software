@@ -6,6 +6,7 @@ import type {
   HmsDepartment,
   HmsDischargeBill,
   HmsDoctor,
+  HmsFrontdeskLog,
   HmsHousekeepingTask,
   HmsIndentMeta,
   HmsInsuranceProvider,
@@ -17,6 +18,7 @@ import type {
   HmsOverview,
   HmsPatient,
   HmsPrescription,
+  HmsVisitorPass,
   HmsWard,
   HmsWardIndent,
 } from './types';
@@ -25,6 +27,10 @@ export const hmsKeys = {
   dashboard: ['hms', 'dashboard'] as const,
   housekeeping: (params: { page: number; search: string; status?: string }) =>
     ['hms', 'housekeeping', params] as const,
+  visitors: (params: { page: number; search: string; status?: string }) =>
+    ['hms', 'visitors', params] as const,
+  frontdeskLogs: (params: { page: number; search: string; log_type?: string; status?: string; priority?: string }) =>
+    ['hms', 'frontdesk-logs', params] as const,
   overview: ['hms', 'overview'] as const,
   opdMeta: ['hms', 'opd', 'meta'] as const,
   ipdBoard: ['hms', 'ipd', 'board'] as const,
@@ -77,6 +83,71 @@ export async function updateHmsHousekeepingStatus(id: number, status: 'pending' 
 
 export async function deleteHmsHousekeeping(id: number) {
   const { data } = await api.delete(`/spa/business/hms/housekeeping/${id}`);
+  return data;
+}
+
+// Front Office: Visitor Passes
+export async function fetchHmsVisitors(params: { page: number; search: string; status?: string }) {
+  const { data } = await api.get<
+    Paginated<HmsVisitorPass> & {
+      summary: { inside_now: number; issued_today: number; left_today: number };
+      patients: { id: number; uhid: string; name: string }[];
+      beds: { id: number; ward_id: number; bed_no: string; status: string; ward?: { id: number; name: string } | null }[];
+    }
+  >('/spa/business/hms/visitors', { params: { ...params, status: params.status || undefined } });
+  return data;
+}
+
+export async function createHmsVisitorPass(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/visitors', payload);
+  return data;
+}
+
+export async function markHmsVisitorOut(id: number) {
+  const { data } = await api.patch(`/spa/business/hms/visitors/${id}/out`);
+  return data;
+}
+
+export async function deleteHmsVisitorPass(id: number) {
+  const { data } = await api.delete(`/spa/business/hms/visitors/${id}`);
+  return data;
+}
+
+// Front Office: Calls, Messages & Complaints
+export async function fetchHmsFrontdeskLogs(params: {
+  page: number;
+  search: string;
+  log_type?: string;
+  status?: string;
+  priority?: string;
+}) {
+  const { data } = await api.get<
+    Paginated<HmsFrontdeskLog> & {
+      summary: { open_calls: number; open_messages: number; open_complaints: number; urgent_open: number };
+    }
+  >('/spa/business/hms/frontdesk-logs', {
+    params: {
+      ...params,
+      log_type: params.log_type || undefined,
+      status: params.status || undefined,
+      priority: params.priority || undefined,
+    },
+  });
+  return data;
+}
+
+export async function createHmsFrontdeskLog(payload: Record<string, unknown>) {
+  const { data } = await api.post('/spa/business/hms/frontdesk-logs', payload);
+  return data;
+}
+
+export async function updateHmsFrontdeskLogStatus(id: number, status: 'open' | 'done') {
+  const { data } = await api.patch(`/spa/business/hms/frontdesk-logs/${id}/status`, { status });
+  return data;
+}
+
+export async function deleteHmsFrontdeskLog(id: number) {
+  const { data } = await api.delete(`/spa/business/hms/frontdesk-logs/${id}`);
   return data;
 }
 
@@ -205,9 +276,17 @@ export async function createHmsAppointment(payload: Record<string, unknown>) {
 
 export async function updateHmsAppointmentStatus(
   id: number,
-  payload: { status?: string; payment_status?: string },
+  payload: { status?: string; payment_status?: string; cancel_reason?: string | null },
 ) {
   const { data } = await api.patch(`/spa/business/hms/appointments/${id}/status`, payload);
+  return data;
+}
+
+export async function rescheduleHmsAppointment(
+  id: number,
+  payload: { appointment_date: string; doctor_id: number; notes?: string | null },
+) {
+  const { data } = await api.patch(`/spa/business/hms/appointments/${id}/reschedule`, payload);
   return data;
 }
 
@@ -296,6 +375,22 @@ export async function fetchHmsAdmissions(params: { page: number; search: string;
 
 export async function admitHmsPatient(payload: Record<string, unknown>) {
   const { data } = await api.post('/spa/business/hms/admissions', payload);
+  return data;
+}
+
+export async function updateHmsAdmissionChecklist(
+  id: number,
+  payload: {
+    checklist_json: {
+      id_proof: boolean;
+      consent_signed: boolean;
+      attendant_phone: boolean;
+      advance_paid: boolean;
+    };
+    insurance_status: 'none' | 'pending' | 'verified' | 'rejected';
+  },
+) {
+  const { data } = await api.patch(`/spa/business/hms/admissions/${id}/checklist`, payload);
   return data;
 }
 

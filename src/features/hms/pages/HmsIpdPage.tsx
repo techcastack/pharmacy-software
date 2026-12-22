@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, BedDouble, ClipboardList, LogOut, Plus, Trash2, Wrench } from 'lucide-react';
+import { ArrowLeftRight, BedDouble, ChevronDown, ClipboardCheck, ClipboardList, LogOut, Plus, Trash2, Wrench } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +20,7 @@ import {
   hmsKeys,
   toggleHmsBedStatus,
   transferHmsAdmission,
+  updateHmsAdmissionChecklist,
 } from '@/features/hms/api';
 import { HospitalModeGate } from '@/features/hms/components/HospitalModeGate';
 import type { HmsBed, HmsIpdAdmission } from '@/features/hms/types';
@@ -50,6 +51,7 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
   const [wardModal, setWardModal] = useState(false);
   const [wName, setWName] = useState('');
   const [wType, setWType] = useState('General');
+  const [wTypeOpen, setWTypeOpen] = useState(false);
   const [wFloor, setWFloor] = useState('');
   const [wRate, setWRate] = useState('1500');
   const [wPrefix, setWPrefix] = useState('GEN');
@@ -62,9 +64,23 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
   const [aReason, setAReason] = useState('');
   const [aDiag, setADiag] = useState('');
   const [aAdvance, setAAdvance] = useState('0');
+  const [aChecklist, setAChecklist] = useState({
+    id_proof: false,
+    consent_signed: false,
+    attendant_phone: false,
+    advance_paid: false,
+  });
+  const [aInsStatus, setAInsStatus] = useState<'none' | 'pending' | 'verified' | 'rejected'>('none');
 
-  // Selected admission actions (notes, transfer, discharge)
+  // Selected admission actions (notes, checklist, transfer, discharge)
   const [activeAdm, setActiveAdm] = useState<HmsIpdAdmission | null>(null);
+  const [editChecklist, setEditChecklist] = useState({
+    id_proof: false,
+    consent_signed: false,
+    attendant_phone: false,
+    advance_paid: false,
+  });
+  const [editInsStatus, setEditInsStatus] = useState<'none' | 'pending' | 'verified' | 'rejected'>('none');
   const [transferBedId, setTransferBedId] = useState<number | ''>('');
   const [transferReason, setTransferReason] = useState('');
   const [dischargeSummary, setDischargeSummary] = useState('');
@@ -74,7 +90,7 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
   const [nPulse, setNPulse] = useState('');
   const [nTemp, setNTemp] = useState('');
   const [nSpo2, setNSpo2] = useState('');
-  const [admPanel, setAdmPanel] = useState<'notes' | 'transfer' | 'discharge'>('notes');
+  const [admPanel, setAdmPanel] = useState<'notes' | 'checklist' | 'transfer' | 'discharge'>('notes');
 
   const boardQuery = useQuery({ queryKey: hmsKeys.ipdBoard, queryFn: fetchHmsIpdBoard });
   const admissionsQuery = useQuery({
@@ -87,6 +103,30 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
     queryFn: () => fetchHmsNursingNotes(activeAdm!.id),
     enabled: Boolean(activeAdm),
   });
+
+  const wardTypeOptions = useMemo(() => {
+    const base = ['General', 'Semi-Private', 'Private', 'ICU', 'NICU', 'Emergency'];
+    const seen = new Set(base.map((t) => t.toLowerCase()));
+    const result = [...base];
+    for (const w of boardQuery.data?.wards ?? []) {
+      const t = (w.ward_type ?? '').trim();
+      if (t && !seen.has(t.toLowerCase())) {
+        seen.add(t.toLowerCase());
+        result.push(t);
+      }
+    }
+    return result;
+  }, [boardQuery.data?.wards]);
+
+  const filteredWardTypes = useMemo(() => {
+    const q = wType.trim().toLowerCase();
+    if (!q) return wardTypeOptions;
+    return wardTypeOptions.filter((t) => t.toLowerCase().includes(q));
+  }, [wardTypeOptions, wType]);
+
+  const hasExactWardType = wardTypeOptions.some(
+    (t) => t.toLowerCase() === wType.trim().toLowerCase(),
+  );
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['hms', 'ipd'] });
@@ -128,8 +168,27 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
         admission_reason: aReason || null,
         diagnosis: aDiag || null,
         advance_amount: Number(aAdvance || 0),
+        checklist_json: aChecklist,
+        insurance_status: aInsStatus,
       }),
     onSuccess: (res) => { setErr(null); setMsg(res.message); setAdmitBed(null); invalidate(); },
+    onError: (e) => setErr(extractApiError(e)),
+  });
+
+  const checklistMut = useMutation({
+    mutationFn: () =>
+      updateHmsAdmissionChecklist(activeAdm!.id, {
+        checklist_json: editChecklist,
+        insurance_status: editInsStatus,
+      }),
+    onSuccess: (res) => {
+      setErr(null);
+      setMsg(res.message);
+      setActiveAdm((prev) =>
+        prev ? { ...prev, checklist_json: editChecklist, insurance_status: editInsStatus } : prev,
+      );
+      invalidate();
+    },
     onError: (e) => setErr(extractApiError(e)),
   });
 
@@ -250,12 +309,21 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
                           onClick={() => {
                             if (isOcc && adm) {
                               setActiveAdm(adm);
+                              setEditChecklist({
+                                id_proof: Boolean(adm.checklist_json?.id_proof),
+                                consent_signed: Boolean(adm.checklist_json?.consent_signed),
+                                attendant_phone: Boolean(adm.checklist_json?.attendant_phone),
+                                advance_paid: Boolean(adm.checklist_json?.advance_paid),
+                              });
+                              setEditInsStatus((adm.insurance_status as 'none' | 'pending' | 'verified' | 'rejected') || 'none');
                               setAdmPanel('notes');
                               setTransferBedId('');
                               setDischargeSummary('');
                             } else if (!isMaint) {
                               setAdmitBed(bed);
                               setAPatientId(''); setADoctorId(''); setAReason(''); setADiag(''); setAAdvance('0');
+                              setAChecklist({ id_proof: false, consent_signed: false, attendant_phone: false, advance_paid: false });
+                              setAInsStatus('none');
                             }
                           }}
                           className={`group relative rounded-xl border p-3 transition ${
@@ -322,6 +390,24 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
               { header: 'Admitted', cell: ({ row }) => formatDateDMY(row.original.admitted_at) },
               { header: 'Days', cell: ({ row }) => <Badge tone="slate">{daysStayed(row.original.admitted_at, row.original.discharged_at)}d</Badge> },
               { header: 'Advance', cell: ({ row }) => money(row.original.advance_amount) },
+              {
+                header: 'Paperwork / Ins.',
+                cell: ({ row }) => {
+                  const c = row.original.checklist_json;
+                  const done = [c?.id_proof, c?.consent_signed, c?.attendant_phone, c?.advance_paid].filter(Boolean).length;
+                  const ins = row.original.insurance_status || 'none';
+                  return (
+                    <div className="flex flex-wrap gap-1">
+                      <Badge tone={done === 4 ? 'emerald' : done > 0 ? 'amber' : 'slate'}>{done}/4 Done</Badge>
+                      {ins !== 'none' && (
+                        <Badge tone={ins === 'verified' ? 'emerald' : ins === 'rejected' ? 'rose' : 'amber'}>
+                          Ins: {ins}
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                },
+              },
               { header: 'Status', cell: ({ row }) => <Badge tone={row.original.status === 'admitted' ? 'rose' : 'emerald'}>{row.original.status}</Badge> },
               {
                 header: 'Action',
@@ -330,7 +416,20 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => { setActiveAdm(row.original); setAdmPanel('notes'); setTransferBedId(''); setDischargeSummary(''); }}
+                    onClick={() => {
+                      const adm = row.original;
+                      setActiveAdm(adm);
+                      setEditChecklist({
+                        id_proof: Boolean(adm.checklist_json?.id_proof),
+                        consent_signed: Boolean(adm.checklist_json?.consent_signed),
+                        attendant_phone: Boolean(adm.checklist_json?.attendant_phone),
+                        advance_paid: Boolean(adm.checklist_json?.advance_paid),
+                      });
+                      setEditInsStatus((adm.insurance_status as 'none' | 'pending' | 'verified' | 'rejected') || 'none');
+                      setAdmPanel('notes');
+                      setTransferBedId('');
+                      setDischargeSummary('');
+                    }}
                   >
                     <ClipboardList className="h-3.5 w-3.5" />
                     Manage
@@ -358,17 +457,79 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
       </div>
 
       {/* Add Ward Modal */}
-      <Modal open={wardModal} onClose={() => setWardModal(false)} title="Add Ward & Auto-Generate Beds">
+      <Modal open={wardModal} onClose={() => { setWardModal(false); setWTypeOpen(false); }} title="Add Ward & Auto-Generate Beds">
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); wardMut.mutate(); }} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input label="Ward Name" required placeholder="e.g., General Ward A" value={wName} onChange={(e) => setWName(e.target.value)} />
-            <div>
+            <div className="relative">
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Ward Type</label>
-              <select value={wType} onChange={(e) => setWType(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950">
-                {['General', 'Semi-Private', 'Private', 'ICU', 'NICU', 'Emergency'].map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  maxLength={40}
+                  placeholder="Select or type ward type..."
+                  value={wType}
+                  onFocus={() => setWTypeOpen(true)}
+                  onBlur={() => setTimeout(() => setWTypeOpen(false), 150)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setWTypeOpen(false);
+                  }}
+                  onChange={(e) => {
+                    setWType(e.target.value);
+                    setWTypeOpen(true);
+                  }}
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950"
+                />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label="Toggle ward type options"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setWTypeOpen((prev) => !prev);
+                  }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <ChevronDown className={`h-4 w-4 transition-transform ${wTypeOpen ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
+              {wTypeOpen && (
+                <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                  {filteredWardTypes.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setWType(t);
+                        setWTypeOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition cursor-pointer ${
+                        wType.trim().toLowerCase() === t.toLowerCase()
+                          ? 'bg-teal-600 font-semibold text-white'
+                          : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span>{t}</span>
+                    </button>
+                  ))}
+                  {wType.trim() && !hasExactWardType && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setWType(wType.trim());
+                        setWTypeOpen(false);
+                      }}
+                      className="flex w-full items-center gap-1.5 rounded-lg border-t border-slate-100 px-3 py-2 text-left text-xs font-semibold text-teal-700 hover:bg-teal-50 dark:border-slate-800 dark:text-teal-400 dark:hover:bg-teal-950/40 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Use custom type: &ldquo;{wType.trim()}&rdquo;</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <Input label="Floor / Wing" placeholder="e.g., 2nd Floor" value={wFloor} onChange={(e) => setWFloor(e.target.value)} />
             <Input label="Daily Bed Rate" type="number" step="0.01" min={0} value={wRate} onChange={(e) => setWRate(e.target.value)} />
@@ -408,7 +569,44 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
           <Input label="Admission Reason" value={aReason} onChange={(e) => setAReason(e.target.value)} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input label="Provisional Diagnosis" value={aDiag} onChange={(e) => setADiag(e.target.value)} />
-            <Input label="Advance Deposit" type="number" step="0.01" min={0} value={aAdvance} onChange={(e) => setAAdvance(e.target.value)} />
+            <Input label="Advance Deposit" type="number" step="0.01" min={0} value={aAdvance} onChange={(e) => {
+              const val = e.target.value;
+              setAAdvance(val);
+              if (Number(val) > 0) setAChecklist((p) => ({ ...p, advance_paid: true }));
+            }} />
+          </div>
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">Paperwork Checklist</p>
+              <select
+                value={aInsStatus}
+                onChange={(e) => setAInsStatus(e.target.value as 'none' | 'pending' | 'verified' | 'rejected')}
+                className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="none">No Insurance (Self-Pay)</option>
+                <option value="pending">Insurance: Pending Check</option>
+                <option value="verified">Insurance: Verified</option>
+                <option value="rejected">Insurance: Rejected</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+              {([
+                { key: 'id_proof', label: 'ID Proof Collected' },
+                { key: 'consent_signed', label: 'Consent Form Signed' },
+                { key: 'attendant_phone', label: 'Family Phone Saved' },
+                { key: 'advance_paid', label: 'Advance Deposit Paid' },
+              ] as const).map((item) => (
+                <label key={item.key} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={aChecklist[item.key]}
+                    onChange={(e) => setAChecklist((p) => ({ ...p, [item.key]: e.target.checked }))}
+                    className="h-4 w-4 accent-teal-600"
+                  />
+                  <span className="font-medium">{item.label}</span>
+                </label>
+              ))}
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setAdmitBed(null)}>Cancel</Button>
@@ -430,6 +628,9 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
             <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
               <Button size="sm" variant={admPanel === 'notes' ? 'primary' : 'secondary'} onClick={() => setAdmPanel('notes')}>
                 <ClipboardList className="h-3.5 w-3.5" /> Nursing Notes &amp; Vitals
+              </Button>
+              <Button size="sm" variant={admPanel === 'checklist' ? 'primary' : 'secondary'} onClick={() => setAdmPanel('checklist')}>
+                <ClipboardCheck className="h-3.5 w-3.5" /> Paperwork &amp; Insurance
               </Button>
               {activeAdm.status === 'admitted' && (
                 <>
@@ -491,6 +692,45 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
                   )}
                 </div>
               </div>
+            )}
+
+            {admPanel === 'checklist' && (
+              <form onSubmit={(e: FormEvent) => { e.preventDefault(); checklistMut.mutate(); }} className="space-y-4">
+                <div className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
+                  {([
+                    { key: 'id_proof', label: 'ID Proof Collected' },
+                    { key: 'consent_signed', label: 'Consent Form Signed' },
+                    { key: 'attendant_phone', label: 'Family Phone Saved' },
+                    { key: 'advance_paid', label: 'Advance Deposit Paid' },
+                  ] as const).map((item) => (
+                    <label key={item.key} className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editChecklist[item.key]}
+                        onChange={(e) => setEditChecklist((p) => ({ ...p, [item.key]: e.target.checked }))}
+                        className="h-4 w-4 accent-teal-600"
+                      />
+                      <span className="font-medium">{item.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Insurance Check Status</label>
+                  <select
+                    value={editInsStatus}
+                    onChange={(e) => setEditInsStatus(e.target.value as 'none' | 'pending' | 'verified' | 'rejected')}
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  >
+                    <option value="none">No Insurance (Self-Pay)</option>
+                    <option value="pending">Pending Check</option>
+                    <option value="verified">Verified</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <Button type="submit" loading={checklistMut.isPending}>Save Paperwork &amp; Insurance</Button>
+                </div>
+              </form>
             )}
 
             {admPanel === 'transfer' && (

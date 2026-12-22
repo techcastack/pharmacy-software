@@ -217,8 +217,10 @@ export const HMS_NAV: NavItem[] = [
     icon: UserCheck,
     mode: 'hospital',
     children: [
-      { label: 'Patients (UHID)', to: '/business/hms/patients', moduleKey: 'hms-patients', mode: 'hospital' },
-      { label: 'OPD Bookings', to: '/business/hms/opd', moduleKey: 'hms-opd', mode: 'hospital' },
+      { label: 'Register Patient', to: '/business/hms/patients', moduleKey: 'hms-patients', mode: 'hospital' },
+      { label: 'Book Appointment', to: '/business/hms/appointments', moduleKey: 'hms-opd', mode: 'hospital' },
+      { label: 'Visitor Passes', to: '/business/hms/visitors', moduleKey: 'hms-visitors', mode: 'hospital' },
+      { label: 'Call & Complaint Log', to: '/business/hms/helpdesk', moduleKey: 'hms-helpdesk', mode: 'hospital' },
     ],
   },
   {
@@ -227,7 +229,7 @@ export const HMS_NAV: NavItem[] = [
     icon: Stethoscope,
     mode: 'hospital',
     children: [
-      { label: 'My Queue & Vitals', to: '/business/hms/opd', moduleKey: 'hms-opd', mode: 'hospital' },
+      { label: 'OPD Queue & Vitals', to: '/business/hms/opd', moduleKey: 'hms-opd', mode: 'hospital' },
       { label: 'e-Prescriptions', to: '/business/hms/prescriptions', moduleKey: 'hms-rx', mode: 'hospital' },
     ],
   },
@@ -521,7 +523,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
               visibleChildren?.some((c) => pathname === c.to),
             );
             const isActive =
-              item.to === '/admin' || item.to === '/business' || hasChildren
+              item.to === '/admin' || item.to === '/business' || item.to === '/business/hms' || hasChildren
                 ? pathname === item.to || childActive
                 : pathname.startsWith(item.to);
             const isOpen = openGroups[item.label] ?? childActive;

@@ -73,7 +73,9 @@ const PHARMACY_STAFF_MODULES: { key: string; label: string; actions: string[] }[
 
 const HMS_STAFF_MODULES: { key: string; label: string; actions: string[] }[] = [
   { key: 'hms-dashboard', label: 'Hospital Dashboard', actions: ['read'] },
-  { key: 'hms-patients', label: 'Patients (UHID)', actions: ['read', 'create', 'update', 'delete'] },
+  { key: 'hms-patients', label: 'Register Patient (UHID)', actions: ['read', 'create', 'update', 'delete'] },
+  { key: 'hms-visitors', label: 'Visitor Passes', actions: ['read', 'create', 'update', 'delete'] },
+  { key: 'hms-helpdesk', label: 'Call & Complaint Log', actions: ['read', 'create', 'update', 'delete'] },
   { key: 'hms-opd', label: 'OPD Queue & Bookings', actions: ['read', 'create', 'update'] },
   { key: 'hms-rx', label: 'e-Prescriptions', actions: ['read', 'create', 'update'] },
   { key: 'hms-ipd', label: 'IPD & Beds Board', actions: ['read', 'create', 'update'] },
@@ -111,6 +113,8 @@ function buildPresetVisibility(preset: string): Record<string, Record<string, st
     case 'front_office':
       return {
         'hms-patients': { read: '1', create: '1', update: '1', delete: '0' },
+        'hms-visitors': { read: '1', create: '1', update: '1', delete: '0' },
+        'hms-helpdesk': { read: '1', create: '1', update: '1', delete: '0' },
         'hms-opd': { read: '1', create: '1', update: '1' },
       };
     case 'doctor':

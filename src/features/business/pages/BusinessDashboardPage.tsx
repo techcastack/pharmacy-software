@@ -160,7 +160,7 @@ export function BusinessDashboardPage() {
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
                   {label}
                 </span>
                 <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
@@ -230,7 +230,7 @@ export function BusinessDashboardPage() {
               {(data?.top_products ?? []).length === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-500">No sales recorded yet.</p>
               ) : (
-                data?.top_products.map((tp) => (
+                data?.top_products.slice(0, 3).map((tp) => (
                   <div
                     key={`${tp.id}-${tp.batch_no}`}
                     className="flex items-center justify-between rounded-xl border border-slate-100 p-3 dark:border-slate-800"
@@ -251,12 +251,20 @@ export function BusinessDashboardPage() {
 
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="mb-3 text-base font-bold text-slate-900 dark:text-white">Low Stock Alerts</h3>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Low Stock Alerts</h3>
+              <Link
+                to="/business/catalog/low-stock"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-600 dark:text-teal-400"
+              >
+                View all <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
             <div className="space-y-2">
               {(data?.low_stocks ?? []).length === 0 ? (
                 <p className="py-4 text-center text-xs text-slate-500">All stock levels healthy.</p>
               ) : (
-                data?.low_stocks.map((s) => (
+                data?.low_stocks.slice(0, 3).map((s) => (
                   <div
                     key={s.id}
                     className="flex items-center justify-between rounded-xl border border-amber-200/60 bg-amber-50/40 px-3 py-2.5 text-sm dark:border-amber-900/40 dark:bg-amber-950/20"
@@ -275,12 +283,20 @@ export function BusinessDashboardPage() {
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="mb-3 text-base font-bold text-slate-900 dark:text-white">Expired Stock Batches</h3>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Expired Stock Batches</h3>
+              <Link
+                to="/business/catalog/expired"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-600 dark:text-teal-400"
+              >
+                View all <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
             <div className="space-y-2">
               {(data?.expired_stocks ?? []).length === 0 ? (
                 <p className="py-4 text-center text-xs text-slate-500">No expired stock batches.</p>
               ) : (
-                data?.expired_stocks.map((s) => (
+                data?.expired_stocks.slice(0, 3).map((s) => (
                   <div
                     key={s.id}
                     className="flex items-center justify-between rounded-xl border border-rose-200/60 bg-rose-50/40 px-3 py-2.5 text-sm dark:border-rose-900/40 dark:bg-rose-950/20"

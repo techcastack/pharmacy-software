@@ -51,6 +51,8 @@ const PHARMACY_KEYS = [
 const HMS_KEYS = [
   'hms-dashboard',
   'hms-patients',
+  'hms-visitors',
+  'hms-helpdesk',
   'hms-opd',
   'hms-rx',
   'hms-ipd',
