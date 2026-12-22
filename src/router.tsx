@@ -661,6 +661,13 @@ const businessSettingsStaffRoute = createRoute({
   component: () => <StoreSettingsLazy initialTab="staff" />,
 });
 
+const businessSettingsBranchesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/business/settings/branches',
+  beforeLoad: ({ context }) => requireBusiness(context.queryClient),
+  component: lazyRouteComponent(() => import('@/features/business/pages/BranchesPage'), 'BranchesPage'),
+});
+
 const businessSettingsSubscriptionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/business/settings/subscriptions',
@@ -757,6 +764,7 @@ const routeTree = rootRoute.addChildren([
   businessSettingsPaymentTypesRoute,
   businessSettingsTaxesRoute,
   businessSettingsStaffRoute,
+  businessSettingsBranchesRoute,
   businessSettingsSubscriptionsRoute,
   businessSettingsProfileRoute,
 ]);

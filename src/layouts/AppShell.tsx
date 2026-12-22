@@ -43,13 +43,14 @@ import {
 } from 'lucide-react';
 import { BrandLogo, ThemeToggle } from '@/components/ui/Brand';
 import { adminKeys, fetchNotifications, readAllNotifications } from '@/features/admin/api';
-import { useAuth } from '@/features/auth/useAuth';
 import {
   bizKeys,
   fetchBusinessNotifications,
   fetchProducts,
   readAllBusinessNotifications,
+  switchBranch,
 } from '@/features/business/api';
+import { authKeys, useAuth } from '@/features/auth/useAuth';
 
 export interface NavItem {
   label: string;
@@ -197,6 +198,7 @@ export const BUSINESS_NAV: NavItem[] = [
       { label: 'Payment Types', to: '/business/settings/payment-types', moduleKey: 'settings' },
       { label: 'Taxes', to: '/business/settings/taxes', moduleKey: 'settings' },
       { label: 'Staff & Permissions', to: '/business/settings/staff', moduleKey: 'settings' },
+      { label: 'My Branches', to: '/business/settings/branches', moduleKey: 'settings' },
       { label: 'Plans & Billing', to: '/business/settings/subscriptions', moduleKey: 'settings' },
       { label: 'My Profile', to: '/business/settings/profile', moduleKey: 'settings' },
     ],
@@ -241,8 +243,14 @@ export const HMS_NAV: NavItem[] = [
     children: [
       { label: 'IPD & Beds Board', to: '/business/hms/ipd', moduleKey: 'hms-ipd', mode: 'hospital' },
       { label: 'Ward Indents & Returns', to: '/business/hms/indents', moduleKey: 'hms-indents', mode: 'hospital' },
-      { label: 'Housekeeping', to: '/business/hms/housekeeping', moduleKey: 'hms-housekeeping', mode: 'hospital' },
     ],
+  },
+  {
+    label: 'Housekeeping',
+    to: '/business/hms/housekeeping',
+    icon: Sparkles,
+    moduleKey: 'hms-housekeeping',
+    mode: 'hospital',
   },
   {
     label: 'Diagnostics (Lab)',
@@ -264,7 +272,7 @@ export const HMS_NAV: NavItem[] = [
   {
     label: 'Hospital Setup',
     to: '/business/hms/doctors',
-    icon: Sparkles,
+    icon: Settings,
     moduleKey: 'hms-setup',
     mode: 'hospital',
     children: [
@@ -353,6 +361,8 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
   const [globalSearch, setGlobalSearch] = useState('');
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [branchOpen, setBranchOpen] = useState(false);
+  const [switchingBranch, setSwitchingBranch] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
@@ -694,6 +704,90 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
             </div>
 
             <div className="relative flex items-center gap-2.5">
+              {!isAdmin && (user?.branches_count ?? 0) >= 2 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={switchingBranch}
+                    onClick={() => {
+                      setBranchOpen((o) => !o);
+                      setNotifOpen(false);
+                      setProfileOpen(false);
+                    }}
+                    className="inline-flex h-9 max-w-[200px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer"
+                    title="Switch Hospital / Store"
+                  >
+                    {user?.business?.app_mode === 'hospital' ? (
+                      <Hospital className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                    ) : (
+                      <Pill className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                    )}
+                    <span className="truncate">{user?.business?.companyName || 'Select Branch'}</span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  </button>
+
+                  {branchOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setBranchOpen(false)} />
+                      <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                        <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Switch Branch / Store
+                        </p>
+                        <div className="mt-1 max-h-60 space-y-1 overflow-y-auto">
+                          {(user?.branches ?? []).map((br) => {
+                            const active = br.id === user?.business_id;
+                            return (
+                              <button
+                                key={br.id}
+                                type="button"
+                                disabled={active || switchingBranch}
+                                onClick={async () => {
+                                  setSwitchingBranch(true);
+                                  setBranchOpen(false);
+                                  try {
+                                    await switchBranch(br.id);
+                                    qc.clear();
+                                    await qc.invalidateQueries({ queryKey: authKeys.me });
+                                    await navigate({ to: br.app_mode === 'hospital' ? '/business/hms' : '/business' });
+                                  } finally {
+                                    setSwitchingBranch(false);
+                                  }
+                                }}
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                                  active
+                                    ? 'bg-teal-600 font-semibold text-white'
+                                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                <span className="flex min-w-0 items-center gap-2">
+                                  {br.app_mode === 'hospital' ? (
+                                    <Hospital className="h-3.5 w-3.5 shrink-0" />
+                                  ) : (
+                                    <Pill className="h-3.5 w-3.5 shrink-0" />
+                                  )}
+                                  <span className="truncate">{br.companyName}</span>
+                                </span>
+                                <span className={`shrink-0 text-[10px] uppercase ${active ? 'text-teal-100' : 'text-slate-400'}`}>
+                                  {br.app_mode === 'hospital' ? 'HMS' : 'Store'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {user?.role === 'shop-owner' && (
+                          <Link
+                            to="/business/settings/branches"
+                            onClick={() => setBranchOpen(false)}
+                            className="mt-1.5 block rounded-xl border-t border-slate-100 px-2.5 py-2 text-center text-xs font-semibold text-teal-600 hover:bg-teal-50 dark:border-slate-800 dark:text-teal-400 dark:hover:bg-teal-950/30"
+                          >
+                            + Manage / Add Branch
+                          </Link>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
               {!isAdmin &&
                 (pathname === '/business' ||
                   pathname === '/business/' ||

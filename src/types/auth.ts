@@ -11,6 +11,12 @@ export interface BusinessSummary {
   dl_number?: string | null;
 }
 
+export interface BranchOption {
+  id: number;
+  companyName: string;
+  app_mode: AppMode;
+}
+
 export interface AuthUser {
   id: number;
   name: string;
@@ -24,6 +30,8 @@ export interface AuthUser {
   hms_doctor_id?: number | null;
   staff_preset?: string | null;
   business: BusinessSummary | null;
+  branches_count?: number;
+  branches?: BranchOption[];
   visibility: Record<string, unknown> | null;
   permissions: string[];
 }
