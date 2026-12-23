@@ -146,7 +146,7 @@ export function CategoriesPage() {
 
   return (
     <AppShell title="Business Categories" navItems={ADMIN_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Business Categories"
           subtitle="Categories shown during pharmacy store signup and administration"

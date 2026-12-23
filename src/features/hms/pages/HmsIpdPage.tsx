@@ -227,7 +227,7 @@ function HmsIpdInner({ initialTab = 'board' }: { initialTab?: Tab }) {
 
   return (
     <AppShell title="IPD & Beds Board" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="IPD Wards, Beds Board & Admissions"
           subtitle="Live bed occupancy, admissions, transfers, discharges, and nursing notes"

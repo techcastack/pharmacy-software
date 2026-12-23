@@ -233,7 +233,7 @@ export function BusinessesPage() {
 
   return (
     <AppShell title="Businesses & Stores" navItems={ADMIN_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Pharmacy Businesses"
           subtitle="Manage registered stores, active/expired status, and subscription upgrades"

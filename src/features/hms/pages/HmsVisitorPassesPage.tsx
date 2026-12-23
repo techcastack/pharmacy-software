@@ -104,7 +104,7 @@ function HmsVisitorPassesInner() {
 
   return (
     <AppShell title="Visitor Passes" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Visitor Passes"
           subtitle="Give passes to visitors, print slips, and mark when they leave"

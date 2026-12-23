@@ -306,7 +306,7 @@ export function SettingsFinancePage({ initialTab = 'general' }: { initialTab?: T
 
   return (
     <AppShell title="Settings & Finance" navItems={ADMIN_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Settings & Finance"
           subtitle="Platform branding, multi-currency configuration, payment gateways, and your profile"

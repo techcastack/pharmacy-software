@@ -683,7 +683,7 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
 
   return (
     <AppShell title="Catalog & Inventory" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Catalog & Batch Inventory"
           subtitle="Manage medicines, batch expiry stocks, categories, units, and manufacturers"

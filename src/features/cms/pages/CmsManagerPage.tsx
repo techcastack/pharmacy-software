@@ -39,7 +39,7 @@ export function CmsManagerPage({ initialTab = 'features' }: { initialTab?: CmsTa
 
   return (
     <AppShell title="Landing & CMS" navItems={ADMIN_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Landing Page & CMS"
           subtitle="Manage public marketing content, blog posts, testimonials, and contact inbox"

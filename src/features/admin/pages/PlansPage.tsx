@@ -246,7 +246,7 @@ export function PlansPage() {
 
   return (
     <AppShell title="Subscription Plans" navItems={ADMIN_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Subscription Plans"
           subtitle="Configure SaaS pricing tiers, durations, promotional offer prices, and included features"

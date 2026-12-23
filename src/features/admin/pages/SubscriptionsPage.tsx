@@ -148,7 +148,7 @@ export function SubscriptionsPage() {
 
   return (
     <AppShell title="Subscriptions & Payments" navItems={ADMIN_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Subscriptions & Manual Payments"
           subtitle="Monitor store subscriptions and approve or reject manual gateway requests"

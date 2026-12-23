@@ -118,7 +118,7 @@ function HmsHelpdeskLogsInner() {
 
   return (
     <AppShell title="Call & Complaint Log" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Call & Complaint Log"
           subtitle="Note incoming phone calls, messages for doctors/staff, and patient complaints"

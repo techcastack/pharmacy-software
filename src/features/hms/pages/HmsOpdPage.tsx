@@ -225,7 +225,7 @@ function HmsOpdInner({ initialTab = 'appointments' }: { initialTab?: Tab }) {
 
   return (
     <AppShell title="OPD & e-Prescriptions" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title={tab === 'prescriptions' ? 'e-Prescriptions' : 'OPD Appointments & Token Queue'}
           subtitle={
