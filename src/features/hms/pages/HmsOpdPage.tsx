@@ -811,28 +811,30 @@ function HmsOpdInner({ initialTab = 'appointments' }: { initialTab?: Tab }) {
                 <span><strong>Age/Sex:</strong> {viewRx.patient?.age ?? '—'} / {viewRx.patient?.gender}</span>
               </div>
               {viewRx.diagnosis && <p><strong>Diagnosis:</strong> {viewRx.diagnosis}</p>}
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-slate-300 text-[11px] uppercase text-slate-600">
-                    <th className="py-1.5">Medicine</th>
-                    <th className="py-1.5">Dosage</th>
-                    <th className="py-1.5">Duration</th>
-                    <th className="py-1.5 text-center">Qty</th>
-                    <th className="py-1.5">Instructions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {viewRx.items.map((it, i) => (
-                    <tr key={i}>
-                      <td className="py-1.5 font-semibold">{it.medicine_name}</td>
-                      <td className="py-1.5">{it.dosage || '—'}</td>
-                      <td className="py-1.5">{it.duration || '—'}</td>
-                      <td className="py-1.5 text-center font-bold">{it.qty}</td>
-                      <td className="py-1.5">{it.instructions || '—'}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[440px] border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-slate-300 text-[11px] uppercase text-slate-600">
+                      <th className="py-1.5">Medicine</th>
+                      <th className="py-1.5">Dosage</th>
+                      <th className="py-1.5">Duration</th>
+                      <th className="py-1.5 text-center">Qty</th>
+                      <th className="py-1.5">Instructions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {viewRx.items.map((it, i) => (
+                      <tr key={i}>
+                        <td className="py-1.5 font-semibold">{it.medicine_name}</td>
+                        <td className="py-1.5">{it.dosage || '—'}</td>
+                        <td className="py-1.5">{it.duration || '—'}</td>
+                        <td className="py-1.5 text-center font-bold">{it.qty}</td>
+                        <td className="py-1.5">{it.instructions || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               {viewRx.advice && <p className="pt-1"><strong>Advice:</strong> {viewRx.advice}</p>}
               {viewRx.follow_up_date && <p><strong>Follow-up:</strong> {formatDateDMY(viewRx.follow_up_date)}</p>}
             </div>

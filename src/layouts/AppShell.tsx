@@ -358,6 +358,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
     return '/business';
   };
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -646,17 +647,25 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
 
         {/* Main Content Column */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
-            <div className="flex items-center gap-3">
+          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open navigation"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 lg:hidden cursor-pointer"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 lg:hidden cursor-pointer"
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <div className="relative w-56 sm:w-80">
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen((o) => !o)}
+                aria-label="Search modules"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 sm:hidden cursor-pointer"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+              <div className="relative hidden sm:block sm:w-52 md:w-64 lg:w-80">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
@@ -703,7 +712,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
               </div>
             </div>
 
-            <div className="relative flex items-center gap-2.5">
+            <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2.5">
               {!isAdmin && (user?.branches_count ?? 0) >= 2 && (
                 <div className="relative">
                   <button
@@ -714,7 +723,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
                       setNotifOpen(false);
                       setProfileOpen(false);
                     }}
-                    className="inline-flex h-9 max-w-[200px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer"
+                    className="inline-flex h-9 max-w-[125px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:max-w-[200px] sm:gap-1.5 sm:px-2.5 cursor-pointer"
                     title="Switch Hospital / Store"
                   >
                     {user?.business?.app_mode === 'hospital' ? (
@@ -729,7 +738,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
                   {branchOpen && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setBranchOpen(false)} />
-                      <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                      <div className="absolute right-0 top-11 z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                         <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                           Switch Branch / Store
                         </p>
@@ -792,7 +801,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
                 (pathname === '/business' ||
                   pathname === '/business/' ||
                   pathname === '/business/dashboard') && (
-                <div className="flex items-center gap-2">
+                <div className="hidden items-center gap-2 xl:flex">
                   <select
                     value={dashboardPeriod}
                     onChange={(e) => {
@@ -892,7 +901,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
                   </button>
 
                   {notifOpen && (
-                    <div className="absolute top-12 right-0 z-40 w-80 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                    <div className="absolute top-12 right-0 z-40 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-900">
                       <div className="mb-3 flex items-center justify-between">
                         <span className="text-sm font-bold text-slate-900 dark:text-white">
                           Notifications
@@ -969,7 +978,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
                   </button>
 
                   {profileOpen && (
-                    <div className="absolute top-12 right-0 z-40 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                    <div className="absolute top-12 right-0 z-40 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-900">
                       <div className="mb-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-xs font-bold text-white">
@@ -1037,7 +1046,69 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
             </div>
           </header>
 
-          <main className="flex-1 px-4 py-3 sm:px-6 sm:py-4 lg:px-8">{children}</main>
+          {mobileSearchOpen && (
+            <div className="border-b border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900 sm:hidden">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  autoFocus
+                  value={globalSearch}
+                  onChange={(e) => setGlobalSearch(e.target.value)}
+                  placeholder="Search modules, pages..."
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGlobalSearch('');
+                    setMobileSearchOpen(false);
+                  }}
+                  aria-label="Close search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {globalSearch.trim() && (
+                <div className="mt-2 max-h-60 space-y-0.5 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 dark:border-slate-700 dark:bg-slate-950">
+                  {(() => {
+                    const q = globalSearch.toLowerCase().trim();
+                    const results: { label: string; to: string; parent?: string }[] = [];
+                    visibleNavItems.forEach((item) => {
+                      if (item.label.toLowerCase().includes(q)) {
+                        results.push({ label: item.label, to: item.to });
+                      }
+                      item.children?.forEach((c) => {
+                        if ((!c.moduleKey || canAccessBusiness(c.moduleKey, 'read')) && c.label.toLowerCase().includes(q)) {
+                          results.push({ label: c.label, to: c.to, parent: item.label });
+                        }
+                      });
+                    });
+                    if (results.length === 0) {
+                      return <p className="px-3 py-2 text-xs text-slate-500">No matching pages</p>;
+                    }
+                    return results.map((r) => (
+                      <Link
+                        key={`mob-${r.to}-${r.label}`}
+                        to={r.to}
+                        onClick={() => {
+                          setGlobalSearch('');
+                          setMobileSearchOpen(false);
+                        }}
+                        className="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <span>{r.label}</span>
+                        {r.parent && <span className="text-[10px] text-slate-400">{r.parent}</span>}
+                      </Link>
+                    ));
+                  })()}
+                </div>
+              )}
+            </div>
+          )}
+
+          <main className="flex-1 px-3 py-3 sm:px-6 sm:py-4 lg:px-8">{children}</main>
         </div>
       </div>
 

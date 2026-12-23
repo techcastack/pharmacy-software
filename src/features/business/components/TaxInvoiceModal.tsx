@@ -297,7 +297,10 @@ export function TaxInvoiceModal({
       maxWidth="4xl"
     >
       <div className="space-y-4">
-        <div className="overflow-x-auto">
+        <p className="text-center text-[11px] font-medium text-slate-500 sm:hidden">
+          Swipe left/right to view full A4 tax invoice
+        </p>
+        <div className="overflow-x-auto [scrollbar-width:thin]">
           <div className="print-area mx-auto min-w-[820px] border border-slate-700 bg-white text-[11px] leading-snug text-slate-900">
             {/* 1. Header Banner */}
             <div className="grid grid-cols-[150px_1fr_130px] items-center gap-3 px-4 py-3">

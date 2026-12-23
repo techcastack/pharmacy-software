@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -19,6 +19,7 @@ import { useSiteConfig } from '@/lib/siteConfig';
 
 export function BusinessDashboardPage() {
   const { money } = useSiteConfig();
+  const navigate = useNavigate();
   const currentYear = new Date().getFullYear();
   const searchParams = useSearch({ strict: false }) as {
     year?: number;
@@ -123,8 +124,66 @@ export function BusinessDashboardPage() {
 
   return (
     <AppShell title="Store Dashboard" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto max-w-7xl space-y-5 sm:space-y-6">
+        {/* Mobile & Tablet Filter Bar (desktop shows these in topbar) */}
+        <div className="flex flex-wrap items-center gap-2 xl:hidden">
+          <select
+            value={period}
+            onChange={(e) => {
+              navigate({
+                to: '/business' as never,
+                search: { year, period: e.target.value, date: selectedDate } as never,
+              });
+            }}
+            className="h-9 flex-1 min-w-[120px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+          >
+            <option value="daily">Day Wise</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="half_yearly">Half-Yearly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+          {period === 'daily' ? (
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                navigate({
+                  to: '/business' as never,
+                  search: { year, period, date: e.target.value } as never,
+                });
+              }}
+              className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+            />
+          ) : period === 'yearly' ? (
+            <select
+              value={year}
+              onChange={(e) => {
+                navigate({
+                  to: '/business' as never,
+                  search: { year: Number(e.target.value), period, date: selectedDate } as never,
+                });
+              }}
+              className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+            >
+              {[currentYear, currentYear - 1].map((y) => (
+                <option key={y} value={y}>
+                  Year {y}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <Link
+            to="/business/pos"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 text-xs font-semibold text-white hover:bg-teal-700 transition-colors"
+          >
+            <ShoppingCart className="h-3.5 w-3.5" />
+            Open POS
+          </Link>
+        </div>
+
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {orderedCards.map(({ id, label, value, icon: Icon, tone }) => (
             <div
               key={id}

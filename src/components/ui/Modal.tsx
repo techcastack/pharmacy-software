@@ -69,7 +69,7 @@ export function Modal({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        <div className="max-h-[calc(92vh-72px)] overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
       </div>
     </div>
   );

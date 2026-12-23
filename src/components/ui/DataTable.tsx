@@ -356,11 +356,11 @@ export function DataTable<TData>({
                   const btn = el.previousElementSibling as HTMLElement | null;
                   if (btn) {
                     const rect = btn.getBoundingClientRect();
-                    el.style.top = `${rect.bottom + 6}px`;
-                    el.style.left = `${rect.left}px`;
+                    el.style.top = `${Math.min(rect.bottom + 6, window.innerHeight - 280)}px`;
+                    el.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - 268))}px`;
                   }
                 }}
-                className="fixed z-50 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                className="fixed z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
               >
                 <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
                   <span className="text-xs font-bold text-slate-800 dark:text-white">
@@ -429,7 +429,7 @@ export function DataTable<TData>({
           </div>
 
           {onSearchChange && (
-            <div className="relative w-full sm:w-64">
+            <div className="relative min-w-[160px] flex-1 sm:w-64 sm:flex-none">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
@@ -568,7 +568,7 @@ export function DataTable<TData>({
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto [scrollbar-width:thin]">
         <table ref={tableRef} className="w-full min-w-[640px] border-collapse text-left text-sm">
           <thead className="sticky top-0 z-20 select-none">
             {table.getHeaderGroups().map((headerGroup) => (
@@ -1010,8 +1010,8 @@ export function DataTable<TData>({
         const endItem = Math.min(currentPage * effectiveSize, totalCount);
 
         return (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col items-center justify-between gap-2.5 border-t border-slate-200 px-3 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:px-4">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start sm:gap-3">
               <span>
                 {totalCount === 0 ? (
                   'No records'
@@ -1023,7 +1023,7 @@ export function DataTable<TData>({
                   </>
                 )}
               </span>
-              <div className="flex items-center gap-1.5 border-l border-slate-200 pl-3 dark:border-slate-700">
+              <div className="flex items-center gap-1.5 sm:border-l sm:border-slate-200 sm:pl-3 dark:sm:border-slate-700">
                 <span>Rows per page:</span>
                 <select
                   value={pageSize}

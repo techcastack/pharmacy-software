@@ -480,7 +480,7 @@ export function PharmacyAuditReportPage() {
     <AppShell title="Pharmacy Audit Report" navItems={BUSINESS_NAV}>
       <div className="audit-report-root w-full space-y-4 text-[13px]">
         {/* Top Header Bar */}
-        <div className="print:hidden sticky top-14 z-[25] -mx-4 -mt-3 mb-2 flex flex-col gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:-mx-6 sm:-mt-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="print:hidden z-[25] -mx-3 -mt-3 mb-2 flex flex-col gap-3 border-b border-slate-200 bg-white px-3 py-3 dark:border-slate-800 dark:bg-slate-900 sm:sticky sm:top-14 sm:-mx-6 sm:-mt-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               to="/business/reports"
