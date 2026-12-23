@@ -75,12 +75,15 @@ export interface StoreProduct {
   alert_qty: number | null;
   purchase_without_tax: number;
   purchase_with_tax: number;
+  profit_percent?: number;
   sales_price: number;
   wholesale_price: number;
+  dealer_price?: number;
   images?: string[] | null;
   stocks_sum_product_stock?: number;
   category?: { id: number; categoryName: string } | null;
   unit?: { id: number; unitName: string } | null;
+  tax?: { id: number; name: string; rate: number } | null;
   manufacterer?: { id: number; name: string } | null;
   stocks?: StockBatch[];
 }
@@ -189,15 +192,19 @@ export interface StorePurchase {
   id: number;
   invoiceNumber: string;
   purchaseDate: string;
+  created_at?: string;
   totalAmount: number;
   paidAmount: number;
   dueAmount: number;
   discountAmount: number;
+  tax_id?: number | null;
   tax_amount: number;
+  shipping_charge?: number;
   isPaid: boolean;
   purchase_returns_count?: number;
   party?: { id: number; name: string; phone?: string } | null;
   payment_type?: { id: number; name: string } | null;
+  tax?: { id: number; name: string; rate: number } | null;
   details?: {
     id: number;
     product_id: number;
@@ -206,6 +213,7 @@ export interface StorePurchase {
     free_qty?: number;
     scheme_discount_pct?: number;
     effective_landed_cost?: number;
+    purchase_without_tax?: number;
     purchase_with_tax: number;
     sales_price: number;
     product?: { id: number; productName: string } | null;

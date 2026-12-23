@@ -1323,7 +1323,7 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
               <div>
                 <p className="text-base font-bold text-slate-900 dark:text-white">{viewProd.productName}</p>
                 <p className="text-xs text-slate-500">
-                  Category: {viewProd.category?.categoryName ?? '-'} &bull; Stock: {viewProd.stocks_sum_product_stock ?? 0}
+                  Category: {viewProd.category?.categoryName ?? '-'} &bull; Stock: {parseFloat(Number(viewProd.stocks_sum_product_stock ?? 0).toFixed(2))}
                 </p>
               </div>
             </div>

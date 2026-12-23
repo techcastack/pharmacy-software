@@ -62,7 +62,7 @@ interface PurchaseLine {
   expire_date: string;
 }
 
-const fmtQty = (n: number) => parseFloat(Number(n || 0).toFixed(2));
+const fmtQty = (n: number | string | null | undefined) => parseFloat(Number(n || 0).toFixed(2));
 
 export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
   const qc = useQueryClient();
@@ -339,6 +339,7 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
       setActiveRequestNo(null);
       qc.invalidateQueries({ queryKey: ['business', 'purchases'] });
       qc.invalidateQueries({ queryKey: ['business', 'purchase-requests'] });
+      qc.invalidateQueries({ queryKey: bizKeys.purchasesInit });
       qc.invalidateQueries({ queryKey: ['business', 'stocks'] });
       qc.invalidateQueries({ queryKey: ['business', 'dashboard'] });
       if (printAfterSave && res.data) {
@@ -387,16 +388,30 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
     setMQty(requestedQtyMap?.[p.id] ? String(requestedQtyMap[p.id]) : '1');
     setMFreeQty('0');
     setMSchemeDisc('0');
-    setMPurExcl(String(p.purchase_without_tax ?? 0));
-    setMPurIncl(String(p.purchase_with_tax ?? 0));
-    const prodTax = (p as StoreProduct & { tax?: { id?: number; rate?: number } | null }).tax;
-    const prodRate = Number(prodTax?.rate ?? 0);
-    setMTaxId(prodTax?.id ? String(prodTax.id) : '');
-    setMTaxRate(String(prodRate));
-    setMProfit('0');
+    const exclNum = Number(p.purchase_without_tax ?? 0);
+    const inclNum = Number(p.purchase_with_tax ?? 0);
+    setMPurExcl(String(exclNum > 0 ? exclNum : inclNum));
+    setMPurIncl(String(inclNum > 0 ? inclNum : exclNum));
+    const taxesList = initQuery.data?.taxes ?? [];
+    const prodTax = p.tax;
+    let matchedTaxId = prodTax?.id ? String(prodTax.id) : '';
+    let matchedRate = Number(prodTax?.rate ?? 0);
+    if (!matchedRate && exclNum > 0 && inclNum > exclNum) {
+      const inferred = ((inclNum - exclNum) / exclNum) * 100;
+      const closest = taxesList.find((t) => Math.abs(Number(t.rate) - inferred) <= 0.6);
+      if (closest) {
+        matchedTaxId = String(closest.id);
+        matchedRate = Number(closest.rate);
+      } else {
+        matchedRate = Number(inferred.toFixed(2));
+      }
+    }
+    setMTaxId(matchedTaxId);
+    setMTaxRate(String(matchedRate));
+    setMProfit(String(p.profit_percent ?? 0));
     setMSale(String(p.sales_price ?? 0));
     setMWholesale(String(p.wholesale_price ?? p.sales_price ?? 0));
-    setMDealer(String(p.sales_price ?? 0));
+    setMDealer(String(p.dealer_price ?? p.sales_price ?? 0));
     setMBatch(`P-${Date.now().toString().slice(-4)}`);
     setMMfgDate('');
     setMExpire('');
@@ -488,6 +503,11 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
     const gross = l.purchase_with_tax * l.qty;
     const disc = Math.min(100, Math.max(0, Number(l.scheme_discount_pct || 0)));
     return sum + gross * (1 - disc / 100);
+  }, 0);
+  const itemIncludedTax = lines.reduce((sum, l) => {
+    const disc = Math.min(100, Math.max(0, Number(l.scheme_discount_pct || 0)));
+    const diff = Math.max(0, Number(l.purchase_with_tax || 0) - Number(l.purchase_without_tax || 0));
+    return sum + diff * l.qty * (1 - disc / 100);
   }, 0);
   const taxAmt = (subtotal * Number(customTaxRate || 0)) / 100;
   const subPlusTax = subtotal + taxAmt;
@@ -674,7 +694,7 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                             qty: Number(d.quantities),
                             free_qty: Number(d.free_qty ?? 0),
                             scheme_discount_pct: Number(d.scheme_discount_pct ?? 0),
-                            purchase_without_tax: Number(d.purchase_with_tax),
+                            purchase_without_tax: Number(d.purchase_without_tax ?? d.purchase_with_tax),
                             purchase_with_tax: Number(d.purchase_with_tax),
                             profit_percent: 0,
                             sales_price: Number(d.purchase_with_tax),
@@ -850,7 +870,7 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                           </div>
                           <div className="mt-1.5 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[11px] dark:border-slate-800">
                             <span className="font-bold text-teal-600">{money(p.purchase_with_tax ?? 0)}</span>
-                            <Badge tone="slate">Stock: {p.stocks_sum_product_stock ?? 0}</Badge>
+                            <Badge tone="slate">Stock: {fmtQty(p.stocks_sum_product_stock)}</Badge>
                           </div>
                         </div>
                       </button>
@@ -1166,7 +1186,7 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                         />
                       </div>
                     </div>
-                    {Number(customTaxRate || 0) > 0 && (() => {
+                    {Number(customTaxRate || 0) > 0 ? (() => {
                       const selectedTax = initQuery.data?.taxes.find((t) => t.id === taxId);
                       const taxName = (selectedTax?.name ?? '').toUpperCase();
                       const rate = Number(customTaxRate || 0);
@@ -1193,7 +1213,22 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                           )}
                         </div>
                       );
-                    })()}
+                    })() : itemIncludedTax > 0 ? (
+                      <div className="space-y-1 rounded-lg bg-teal-50/70 px-2.5 py-1.5 text-[11px] font-medium text-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
+                        <div className="flex justify-between">
+                          <span>Taxable (Excl. GST):</span>
+                          <span className="font-bold">{money(Math.max(0, subtotal - itemIncludedTax))}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>CGST (Incl.):</span>
+                          <span className="font-bold">{money(itemIncludedTax / 2)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>SGST (Incl.):</span>
+                          <span className="font-bold">{money(itemIncludedTax / 2)}</span>
+                        </div>
+                      </div>
+                    ) : null}
                     <div className="flex items-center justify-between gap-2">
                       <label className="w-20 shrink-0 text-[11px] font-semibold text-slate-900 dark:text-slate-100">
                         Discount
@@ -2010,20 +2045,45 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                       tax_amount?: number;
                       shipping_charge?: number;
                       discountAmount?: number;
+                      tax_id?: number | null;
                       tax?: { name?: string; rate?: number } | null;
                     };
-                    const totalTax = Number(purExtra.tax_amount ?? purExtra.vat_amount ?? 0);
                     const shipAmt = Number(purExtra.shipping_charge ?? 0);
                     const discVal = Number(purExtra.discountAmount ?? 0);
-                    const subTot = Math.max(0, Number(invoicePurchase.totalAmount) - totalTax - shipAmt + discVal);
+                    const lineIncludedTax = (invoicePurchase.details ?? []).reduce((sum, d) => {
+                      const withTax = Number(d.purchase_with_tax ?? 0);
+                      const withoutTax = Number(d.purchase_without_tax ?? withTax);
+                      const qty = Number(d.quantities ?? 0);
+                      const sch = Math.min(100, Math.max(0, Number(d.scheme_discount_pct ?? 0)));
+                      const diff = Math.max(0, withTax - withoutTax);
+                      return sum + diff * qty * (1 - sch / 100);
+                    }, 0);
+                    const lineInclSum = (invoicePurchase.details ?? []).reduce((sum, d) => {
+                      const withTax = Number(d.purchase_with_tax ?? 0);
+                      const qty = Number(d.quantities ?? 0);
+                      const sch = Math.min(100, Math.max(0, Number(d.scheme_discount_pct ?? 0)));
+                      return sum + withTax * qty * (1 - sch / 100);
+                    }, 0);
+                    const savedTaxAmt = Number(purExtra.tax_amount ?? purExtra.vat_amount ?? 0);
+                    const hasInvoiceTax = Boolean(purExtra.tax_id) || savedTaxAmt > lineIncludedTax + 0.05;
+                    const isItemInclusive = !hasInvoiceTax && lineIncludedTax > 0;
+                    const totalTax = hasInvoiceTax ? savedTaxAmt : lineIncludedTax;
+                    const subTot = isItemInclusive
+                      ? Math.max(0, lineInclSum - lineIncludedTax)
+                      : Math.max(0, Number(invoicePurchase.totalAmount) - totalTax - shipAmt + discVal);
                     const tName = (purExtra.tax?.name ?? '').toUpperCase();
-                    const tRate = Number(purExtra.tax?.rate ?? 0);
+                    let tRate = Number(purExtra.tax?.rate ?? 0);
+                    if (tRate <= 0 && subTot > 0 && totalTax > 0) {
+                      const rawPct = (totalTax / subTot) * 100;
+                      const snap = [5, 12, 18, 28].find((r) => Math.abs(r - rawPct) <= 0.3);
+                      tRate = snap ?? Number(rawPct.toFixed(2));
+                    }
                     const isIgst = tName.includes('IGST');
                     const halfRate = tRate > 0 ? (tRate / 2).toFixed(2).replace(/\.00$/, '') : '';
                     return (
                       <>
                         <div className="flex justify-between">
-                          <span>Sub Total:</span>
+                          <span>Sub Total{isItemInclusive ? ' (Excl. GST)' : ''}:</span>
                           <span>{money(subTot)}</span>
                         </div>
                         {isIgst ? (
@@ -2097,7 +2157,7 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                 Product Name: <span className="font-normal">{addProd.productName}</span>
               </span>
               <span className="font-semibold text-slate-700 dark:text-slate-300">
-                Stock: {addProd.stocks_sum_product_stock ?? 0}
+                Stock: {fmtQty(addProd.stocks_sum_product_stock)}
               </span>
             </div>
 
