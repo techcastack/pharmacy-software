@@ -9,6 +9,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   adminKeys,
   createPlan,
@@ -21,6 +22,54 @@ import type { AdminPlan } from '@/features/admin/types';
 import { ADMIN_NAV, AppShell } from '@/layouts/AppShell';
 import { extractApiError } from '@/lib/api';
 import { useSiteConfig } from '@/lib/siteConfig';
+
+interface PlanFeatureRow {
+  label: string;
+  enabled: boolean;
+}
+
+const DEFAULT_PLAN_FEATURES: PlanFeatureRow[] = [
+  { label: 'Lifetime Free Update', enabled: true },
+  { label: 'POS Billing & GST Invoices', enabled: true },
+  { label: 'Batch & Expiry Tracking', enabled: true },
+  { label: 'Purchase & Supplier Management', enabled: true },
+  { label: 'Reports & Audit Log', enabled: true },
+  { label: 'WhatsApp & Email Alerts', enabled: false },
+  { label: 'Multi-Branch Support', enabled: false },
+  { label: 'Hospital (HMS) Module', enabled: false },
+];
+
+function parsePlanFeatures(raw: unknown): PlanFeatureRow[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const entries = Array.isArray(raw) ? raw : Object.values(raw);
+  return entries
+    .map((entry) => {
+      if (Array.isArray(entry) && entry[0]) {
+        return { label: String(entry[0]), enabled: String(entry[1] ?? '0') === '1' };
+      }
+      if (entry && typeof entry === 'object' && 'label' in entry) {
+        const obj = entry as { label?: unknown; enabled?: unknown };
+        return { label: String(obj.label ?? ''), enabled: Boolean(obj.enabled) };
+      }
+      if (typeof entry === 'string' && entry.trim()) {
+        return { label: entry.trim(), enabled: true };
+      }
+      return null;
+    })
+    .filter((item): item is PlanFeatureRow => Boolean(item && item.label.trim()));
+}
+
+function serializePlanFeatures(rows: PlanFeatureRow[]): Record<string, [string, string]> {
+  const out: Record<string, [string, string]> = {};
+  let idx = 0;
+  for (const row of rows) {
+    const label = row.label.trim();
+    if (!label) continue;
+    out[`features_${idx}`] = [label, row.enabled ? '1' : '0'];
+    idx += 1;
+  }
+  return out;
+}
 
 export function PlansPage() {
   const qc = useQueryClient();
@@ -37,6 +86,7 @@ export function PlansPage() {
   const [price, setPrice] = useState('0');
   const [offerPrice, setOfferPrice] = useState('');
   const [status, setStatus] = useState(true);
+  const [features, setFeatures] = useState<PlanFeatureRow[]>([]);
 
   const query = useQuery({
     queryKey: adminKeys.plans({ page, search }),
@@ -51,6 +101,7 @@ export function PlansPage() {
         subscriptionPrice: Number(price),
         offerPrice: offerPrice === '' ? null : Number(offerPrice),
         status,
+        features: serializePlanFeatures(features),
       };
       if (editing) return updatePlan(editing.id, payload);
       return createPlan(payload);
@@ -87,6 +138,7 @@ export function PlansPage() {
     setPrice('0');
     setOfferPrice('');
     setStatus(true);
+    setFeatures(DEFAULT_PLAN_FEATURES.map((f) => ({ ...f })));
     setModalOpen(true);
   };
 
@@ -97,7 +149,20 @@ export function PlansPage() {
     setPrice(String(p.subscriptionPrice));
     setOfferPrice(p.offerPrice !== null ? String(p.offerPrice) : '');
     setStatus(Boolean(p.status));
+    setFeatures(parsePlanFeatures(p.features));
     setModalOpen(true);
+  };
+
+  const updateFeatureRow = (index: number, patch: Partial<PlanFeatureRow>) => {
+    setFeatures((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  };
+
+  const removeFeatureRow = (index: number) => {
+    setFeatures((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const addFeatureRow = () => {
+    setFeatures((prev) => [...prev, { label: '', enabled: true }]);
   };
 
   const columns = useMemo<ColumnDef<AdminPlan, unknown>[]>(
@@ -131,17 +196,26 @@ export function PlansPage() {
         ),
       },
       {
+        header: 'Features',
+        cell: ({ row }) => {
+          const parsed = parsePlanFeatures(row.original.features);
+          const enabledCount = parsed.filter((f) => f.enabled).length;
+          return (
+            <Badge tone={enabledCount > 0 ? 'teal' : 'slate'}>
+              {parsed.length > 0 ? `${enabledCount} / ${parsed.length} included` : 'No features'}
+            </Badge>
+          );
+        },
+      },
+      {
         header: 'Status',
         cell: ({ row }) => (
-          <button
-            type="button"
-            onClick={() => toggleMut.mutate(row.original.id)}
-            className="cursor-pointer"
-          >
-            <Badge tone={row.original.status ? 'emerald' : 'slate'}>
-              {row.original.status ? 'Active' : 'Inactive'}
-            </Badge>
-          </button>
+          <StatusToggle
+            checked={Boolean(row.original.status)}
+            disabled={toggleMut.isPending}
+            label={row.original.subscriptionName}
+            onChange={() => toggleMut.mutate(row.original.id)}
+          />
         ),
       },
       {
@@ -167,7 +241,7 @@ export function PlansPage() {
         ),
       },
     ],
-    [money],
+    [money, toggleMut.isPending],
   );
 
   return (
@@ -175,7 +249,7 @@ export function PlansPage() {
       <div className="mx-auto max-w-7xl space-y-6">
         <PageHeader
           title="Subscription Plans"
-          subtitle="Configure SaaS pricing tiers, durations, and promotional offer prices"
+          subtitle="Configure SaaS pricing tiers, durations, promotional offer prices, and included features"
           actions={
             <Button onClick={openCreate}>
               <Plus className="h-4 w-4" />
@@ -206,6 +280,7 @@ export function PlansPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Subscription Plan' : 'Create Subscription Plan'}
+        maxWidth="lg"
       >
         <form
           onSubmit={(e: FormEvent) => {
@@ -250,15 +325,83 @@ export function PlansPage() {
             />
           </div>
 
-          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-            <input
-              type="checkbox"
+          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                  Plan Features
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Toggle ON to include a feature (✓) or OFF to show it as excluded (✕)
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {features.length === 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setFeatures(DEFAULT_PLAN_FEATURES.map((f) => ({ ...f })))}
+                  >
+                    Load Defaults
+                  </Button>
+                )}
+                <Button type="button" size="sm" variant="secondary" onClick={addFeatureRow}>
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Feature
+                </Button>
+              </div>
+            </div>
+
+            {features.length === 0 ? (
+              <p className="py-3 text-center text-xs text-slate-400">
+                No features added yet. Click &ldquo;Add Feature&rdquo; or &ldquo;Load Defaults&rdquo;.
+              </p>
+            ) : (
+              <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                {features.map((feat, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-950"
+                  >
+                    <StatusToggle
+                      checked={feat.enabled}
+                      label={feat.label || `Feature ${idx + 1}`}
+                      activeText="Included"
+                      inactiveText="Excluded"
+                      onChange={() => updateFeatureRow(idx, { enabled: !feat.enabled })}
+                    />
+                    <input
+                      type="text"
+                      value={feat.label}
+                      onChange={(e) => updateFeatureRow(idx, { label: e.target.value })}
+                      placeholder="e.g. Lifetime Free Update"
+                      className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:text-slate-100 dark:focus:bg-slate-900"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeFeatureRow(idx)}
+                      title="Remove feature"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 dark:border-slate-800">
+            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              Active Plan
+            </span>
+            <StatusToggle
               checked={status}
-              onChange={(e) => setStatus(e.target.checked)}
-              className="rounded border-slate-300 text-teal-600"
+              label="Active Plan"
+              onChange={() => setStatus((prev) => !prev)}
             />
-            Active Plan
-          </label>
+          </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>

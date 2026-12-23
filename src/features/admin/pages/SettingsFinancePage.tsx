@@ -9,6 +9,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   adminKeys,
   createCurrency,
@@ -144,6 +145,23 @@ export function SettingsFinancePage({ initialTab = 'general' }: { initialTab?: T
   const [gwCurrencyId, setGwCurrencyId] = useState<number | ''>('');
   const [gwStatus, setGwStatus] = useState(true);
   const [gwInstructions, setGwInstructions] = useState('');
+
+  const toggleGwMut = useMutation({
+    mutationFn: (gw: AdminGateway) =>
+      updateGateway(gw.id, {
+        name: gw.name,
+        mode: gw.mode || 'Sandbox',
+        charge: Number(gw.charge ?? 0),
+        currency_id: gw.currency_id ?? null,
+        status: !gw.status,
+        instructions: gw.instructions ?? undefined,
+      }),
+    onSuccess: () => {
+      setErr(null);
+      qc.invalidateQueries({ queryKey: adminKeys.gateways });
+    },
+    onError: (e) => setErr(extractApiError(e)),
+  });
 
   const saveGwMut = useMutation({
     mutationFn: async () => {
@@ -395,9 +413,14 @@ export function SettingsFinancePage({ initialTab = 'general' }: { initialTab?: T
                         </p>
                       </div>
                     </div>
-                    <Badge tone={gw.status ? 'emerald' : 'slate'}>
-                      {gw.status ? 'Enabled' : 'Disabled'}
-                    </Badge>
+                    <StatusToggle
+                      checked={Boolean(gw.status)}
+                      disabled={toggleGwMut.isPending}
+                      label={gw.name}
+                      activeText="Enabled"
+                      inactiveText="Disabled"
+                      onChange={() => toggleGwMut.mutate(gw)}
+                    />
                   </div>
                   <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
                     Currency: {gw.currency?.code ?? 'Default'}
@@ -606,15 +629,18 @@ export function SettingsFinancePage({ initialTab = 'general' }: { initialTab?: T
               className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
-          <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 dark:border-slate-800">
+            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              Gateway Enabled
+            </span>
+            <StatusToggle
               checked={gwStatus}
-              onChange={(e) => setGwStatus(e.target.checked)}
-              className="rounded border-slate-300 text-teal-600"
+              label="Gateway Enabled"
+              activeText="Enabled"
+              inactiveText="Disabled"
+              onChange={() => setGwStatus((prev) => !prev)}
             />
-            Gateway Enabled
-          </label>
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setEditingGw(null)}>
               Cancel

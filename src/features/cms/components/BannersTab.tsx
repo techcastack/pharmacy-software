@@ -2,11 +2,11 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   cmsKeys,
   deleteCmsBanner,
@@ -94,11 +94,12 @@ export function BannersTab({
       {
         header: 'Status',
         cell: ({ row }) => (
-          <button type="button" onClick={() => toggleMut.mutate(row.original.id)} className="cursor-pointer">
-            <Badge tone={row.original.status ? 'emerald' : 'slate'}>
-              {row.original.status ? 'Active' : 'Inactive'}
-            </Badge>
-          </button>
+          <StatusToggle
+            checked={Boolean(row.original.status)}
+            disabled={toggleMut.isPending}
+            label={row.original.name}
+            onChange={() => toggleMut.mutate(row.original.id)}
+          />
         ),
       },
       {
@@ -187,15 +188,16 @@ export function BannersTab({
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-teal-700"
           />
-          <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 dark:border-slate-800">
+            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              Active Banner
+            </span>
+            <StatusToggle
               checked={status}
-              onChange={(e) => setStatus(e.target.checked)}
-              className="rounded border-slate-300 text-teal-600"
+              label="Active Banner"
+              onChange={() => setStatus((prev) => !prev)}
             />
-            Active Banner
-          </label>
+          </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
             <Button type="submit" loading={saveMut.isPending}>Save Banner</Button>

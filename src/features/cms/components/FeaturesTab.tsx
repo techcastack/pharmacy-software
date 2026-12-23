@@ -2,11 +2,11 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   cmsKeys,
   deleteCmsFeature,
@@ -131,15 +131,14 @@ export function FeaturesTab({
       {
         header: 'Status',
         cell: ({ row }) => (
-          <button
-            type="button"
-            onClick={() => toggleMut.mutate(row.original.id)}
-            className="cursor-pointer"
-          >
-            <Badge tone={row.original.status ? 'emerald' : 'slate'}>
-              {row.original.status ? 'Visible' : 'Hidden'}
-            </Badge>
-          </button>
+          <StatusToggle
+            checked={Boolean(row.original.status)}
+            disabled={toggleMut.isPending}
+            label={row.original.title}
+            activeText="Visible"
+            inactiveText="Hidden"
+            onChange={() => toggleMut.mutate(row.original.id)}
+          />
         ),
       },
       {

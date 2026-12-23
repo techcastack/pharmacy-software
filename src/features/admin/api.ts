@@ -210,6 +210,7 @@ export async function createPlan(payload: {
   subscriptionPrice: number;
   offerPrice?: number | null;
   status: boolean;
+  features?: Record<string, [string, string]>;
 }) {
   const { data } = await api.post('/spa/admin/plans', payload);
   return data;
@@ -223,6 +224,7 @@ export async function updatePlan(
     subscriptionPrice: number;
     offerPrice?: number | null;
     status: boolean;
+    features?: Record<string, [string, string]>;
   },
 ) {
   const { data } = await api.put(`/spa/admin/plans/${id}`, payload);
