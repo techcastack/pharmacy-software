@@ -188,7 +188,7 @@ function HmsLabBillingInner({ initialTab = 'lab' }: { initialTab?: Tab }) {
 
   return (
     <AppShell title="Lab, TPA & IPD Billing" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Lab / Diagnostics, Insurance & Discharge Billing"
           subtitle="Pathology orders, TPA/insurance directory, and consolidated final IPD bills (Room + Pharmacy + Lab + Doctor)"

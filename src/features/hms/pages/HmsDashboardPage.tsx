@@ -198,7 +198,7 @@ function HmsDashboardInner() {
 
   return (
     <AppShell title="Hospital Dashboard" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Hospital Operations Dashboard"
           subtitle="Drag any card to reorder — live patients, OPD, IPD beds, lab, pharmacy indents, housekeeping & front desk"

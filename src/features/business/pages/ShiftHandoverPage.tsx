@@ -80,7 +80,7 @@ export function ShiftHandoverPage() {
 
   return (
     <AppShell title="Cash Shifts & Handover" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Cash Shifts & Day-End Handover"
           subtitle="Track opening float, live Cash/UPI/Card collections, returns, and drawer variance"

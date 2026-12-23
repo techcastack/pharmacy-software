@@ -99,7 +99,7 @@ function HmsIndentsInner() {
 
   return (
     <AppShell title="Ward Indents & Returns" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Ward Indents & Discharge Returns"
           subtitle="Hospital pharmacy requisitions from wards/IPD beds, FEFO auto-issue, and exact-batch unused medicine returns"

@@ -199,7 +199,7 @@ export function PartiesDuesPage({ initialTab = 'parties' }: { initialTab?: Tab }
 
   return (
     <AppShell title="Parties & Dues" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title={
             tab === 'customers'

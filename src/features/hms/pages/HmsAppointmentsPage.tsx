@@ -133,7 +133,7 @@ function HmsAppointmentsInner() {
 
   return (
     <AppShell title="Book Appointment" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Book Appointment"
           subtitle="Book new visits, change date/doctor, cancel with reason, and send reminders"

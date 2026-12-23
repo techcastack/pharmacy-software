@@ -82,7 +82,7 @@ export function BranchesPage() {
 
   return (
     <AppShell title="My Branches" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-6xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="My Hospitals &amp; Pharmacy Stores"
           subtitle="Manage all your hospitals and retail medical stores from one login and switch instantly"

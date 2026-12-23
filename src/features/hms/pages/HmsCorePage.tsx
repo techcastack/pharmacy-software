@@ -258,7 +258,7 @@ function HmsCoreInner({ initialTab = 'patients' }: { initialTab?: Tab }) {
 
   return (
     <AppShell title="Hospital Core (HMS)" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title={
             tab === 'doctors' ? 'Doctors Directory' : tab === 'departments' ? 'Hospital Departments' : 'Patients (UHID Registry)'

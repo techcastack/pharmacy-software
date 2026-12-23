@@ -79,7 +79,7 @@ function HmsHousekeepingInner() {
 
   return (
     <AppShell title="Housekeeping & Maintenance" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Housekeeping & Facility Tasks"
           subtitle="Track post-discharge bed sanitization, linen change, biomedical waste, and ward maintenance"

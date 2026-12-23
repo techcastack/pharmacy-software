@@ -87,7 +87,7 @@ export function AdminDashboardPage() {
 
   return (
     <AppShell title="Super Admin Dashboard" navItems={ADMIN_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Platform Overview"
           subtitle="Real-time SaaS performance across all pharmacy stores & subscriptions"

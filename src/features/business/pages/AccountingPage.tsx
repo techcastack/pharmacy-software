@@ -128,7 +128,7 @@ export function AccountingPage({ initialTab = 'incomes' }: { initialTab?: Tab })
 
   return (
     <AppShell title="Income, Expense & Profit" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Store Accounting"
           subtitle="Track operational incomes, expenses, categories, and sale profit/loss"

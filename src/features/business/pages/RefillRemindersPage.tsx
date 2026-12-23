@@ -85,7 +85,7 @@ export function RefillRemindersPage() {
 
   return (
     <AppShell title="Chronic Refill Reminders" navItems={BUSINESS_NAV}>
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Chronic Patient Refill Reminders"
           subtitle="Track recurring BP, Diabetes, Cardiac, and Thyroid medicine refills with 1-click WhatsApp reminders"

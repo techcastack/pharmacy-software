@@ -245,7 +245,7 @@ export function UsersRolesPage({ initialTab = 'users' }: { initialTab?: Tab }) {
 
   return (
     <AppShell title="Users, Roles & Permissions" navItems={ADMIN_NAV}>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Users & Access Control"
           subtitle="Manage internal admin staff, Spatie roles, and granular permissions"
