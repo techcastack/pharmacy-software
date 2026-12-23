@@ -31,6 +31,64 @@ export function useMeQuery() {
   });
 }
 
+const PHARMACY_KEYS = [
+  'dashboard',
+  'sales',
+  'sale-returns',
+  'purchases',
+  'purchase-returns',
+  'products',
+  'stocks',
+  'barcodes',
+  'parties',
+  'dues',
+  'incomes',
+  'expenses',
+  'sale-reports',
+  'settings',
+];
+
+const HMS_KEYS = [
+  'hms-dashboard',
+  'hms-patients',
+  'hms-visitors',
+  'hms-helpdesk',
+  'hms-opd',
+  'hms-rx',
+  'hms-ipd',
+  'hms-indents',
+  'hms-housekeeping',
+  'hms-lab',
+  'hms-billing',
+  'hms-insurance',
+  'hms-setup',
+];
+
+export function resolveBusinessHome(user: AuthUser): string {
+  if (user.is_admin) return '/admin';
+  const isHospital = user.business?.app_mode === 'hospital';
+  if (user.role === 'shop-owner' || !user.visibility) return '/business';
+
+  const can = (k: string) =>
+    (user.visibility?.[k] as Record<string, string> | undefined)?.read === '1';
+
+  if (isHospital) {
+    if (can('hms-dashboard')) return '/business/hms';
+    if (user.hms_doctor_id && can('hms-opd')) return '/business/hms/opd';
+    if (can('hms-patients') && !can('sales')) return '/business/hms/patients';
+    if (can('hms-opd') && !can('sales')) return '/business/hms/opd';
+    if (can('hms-rx') && !can('sales')) return '/business/hms/prescriptions';
+    if (can('hms-ipd')) return '/business/hms/ipd';
+    if (can('hms-housekeeping')) return '/business/hms/housekeeping';
+    if (can('hms-lab')) return '/business/hms/lab';
+    if (can('hms-billing')) return '/business/hms/billing';
+    if (can('hms-indents') && !can('sales')) return '/business/hms/indents';
+  }
+  if (can('dashboard')) return '/business';
+  if (can('sales')) return '/business/pos';
+  return '/business';
+}
+
 export function useAuth() {
   const queryClient = useQueryClient();
   const meQuery = useMeQuery();
@@ -49,6 +107,15 @@ export function useAuth() {
     const mod = user.visibility[moduleKey] as Record<string, string> | undefined;
     if (!mod) return false;
     return mod[action] === '1';
+  };
+
+  const canAccessWorkspace = (workspace: 'pharmacy' | 'hms'): boolean => {
+    if (!user) return false;
+    const isHospital = user.business?.app_mode === 'hospital';
+    if (workspace === 'hms' && !isHospital) return false;
+    if (user.role === 'shop-owner' || user.is_admin || !user.visibility) return true;
+    const keys = workspace === 'hms' ? HMS_KEYS : PHARMACY_KEYS;
+    return keys.some((k) => canAccessBusiness(k, 'read'));
   };
 
   const logoutMutation = useMutation({
@@ -72,6 +139,7 @@ export function useAuth() {
     isAdmin: Boolean(user?.is_admin),
     hasPermission,
     canAccessBusiness,
+    canAccessWorkspace,
     logout: logoutMutation.mutateAsync,
     isLoggingOut: logoutMutation.isPending,
   };

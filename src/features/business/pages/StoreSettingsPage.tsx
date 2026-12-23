@@ -54,7 +54,7 @@ const PRODUCT_FIELD_FLAGS: { key: string; label: string }[] = [
   { key: 'show_alert_qty', label: 'Show Alert Qty' },
 ];
 
-const STAFF_MODULES: { key: string; label: string; actions: string[] }[] = [
+const PHARMACY_STAFF_MODULES: { key: string; label: string; actions: string[] }[] = [
   { key: 'dashboard', label: 'Dashboard', actions: ['read'] },
   { key: 'sales', label: 'POS & Sales', actions: ['read', 'create', 'update', 'delete'] },
   { key: 'sale-returns', label: 'Sale Returns', actions: ['read', 'create'] },
@@ -70,6 +70,92 @@ const STAFF_MODULES: { key: string; label: string; actions: string[] }[] = [
   { key: 'sale-reports', label: 'Reports', actions: ['read'] },
   { key: 'settings', label: 'Settings', actions: ['read', 'update'] },
 ];
+
+const HMS_STAFF_MODULES: { key: string; label: string; actions: string[] }[] = [
+  { key: 'hms-dashboard', label: 'Hospital Dashboard', actions: ['read'] },
+  { key: 'hms-patients', label: 'Register Patient (UHID)', actions: ['read', 'create', 'update', 'delete'] },
+  { key: 'hms-visitors', label: 'Visitor Passes', actions: ['read', 'create', 'update', 'delete'] },
+  { key: 'hms-helpdesk', label: 'Call & Complaint Log', actions: ['read', 'create', 'update', 'delete'] },
+  { key: 'hms-opd', label: 'OPD Queue & Bookings', actions: ['read', 'create', 'update'] },
+  { key: 'hms-rx', label: 'e-Prescriptions', actions: ['read', 'create', 'update'] },
+  { key: 'hms-ipd', label: 'IPD & Beds Board', actions: ['read', 'create', 'update'] },
+  { key: 'hms-indents', label: 'Ward Indents & Returns', actions: ['read', 'create', 'update'] },
+  { key: 'hms-housekeeping', label: 'Housekeeping Tasks', actions: ['read', 'create', 'update', 'delete'] },
+  { key: 'hms-lab', label: 'Lab & Diagnostics', actions: ['read', 'create', 'update'] },
+  { key: 'hms-billing', label: 'IPD Discharge Billing', actions: ['read', 'create', 'update'] },
+  { key: 'hms-insurance', label: 'Insurance / TPA', actions: ['read', 'create', 'update'] },
+  { key: 'hms-setup', label: 'Doctors & Departments', actions: ['read', 'create', 'update', 'delete'] },
+];
+
+const STAFF_PRESET_LABELS: Record<string, string> = {
+  full: 'Full Access',
+  front_office: 'Front Office / Reception',
+  doctor: 'Doctor',
+  nurse: 'Nurse / Ward Staff',
+  lab_tech: 'Lab Technician',
+  billing_tpa: 'Billing / TPA Desk',
+  pharmacist: 'Pharmacist',
+  custom: 'Custom',
+};
+
+function buildPresetVisibility(preset: string): Record<string, Record<string, string>> {
+  const grant = (mods: { key: string; actions: string[] }[]) => {
+    const out: Record<string, Record<string, string>> = {};
+    for (const m of mods) {
+      out[m.key] = {};
+      for (const a of m.actions) out[m.key][a] = '1';
+    }
+    return out;
+  };
+  switch (preset) {
+    case 'full':
+      return grant([...PHARMACY_STAFF_MODULES, ...HMS_STAFF_MODULES]);
+    case 'front_office':
+      return {
+        'hms-patients': { read: '1', create: '1', update: '1', delete: '0' },
+        'hms-visitors': { read: '1', create: '1', update: '1', delete: '0' },
+        'hms-helpdesk': { read: '1', create: '1', update: '1', delete: '0' },
+        'hms-opd': { read: '1', create: '1', update: '1' },
+      };
+    case 'doctor':
+      return {
+        'hms-patients': { read: '1', create: '0', update: '0', delete: '0' },
+        'hms-opd': { read: '1', create: '0', update: '1' },
+        'hms-rx': { read: '1', create: '1', update: '1' },
+        'hms-ipd': { read: '1', create: '0', update: '1' },
+        'hms-lab': { read: '1', create: '1', update: '0' },
+      };
+    case 'nurse':
+      return {
+        'hms-patients': { read: '1', create: '0', update: '0', delete: '0' },
+        'hms-opd': { read: '1', create: '0', update: '1' },
+        'hms-ipd': { read: '1', create: '1', update: '1' },
+        'hms-indents': { read: '1', create: '1', update: '1' },
+        'hms-housekeeping': { read: '1', create: '1', update: '1', delete: '0' },
+      };
+    case 'lab_tech':
+      return {
+        'hms-patients': { read: '1', create: '0', update: '0', delete: '0' },
+        'hms-lab': { read: '1', create: '1', update: '1' },
+      };
+    case 'billing_tpa':
+      return {
+        'hms-dashboard': { read: '1' },
+        'hms-patients': { read: '1', create: '0', update: '0', delete: '0' },
+        'hms-ipd': { read: '1', create: '0', update: '0' },
+        'hms-billing': { read: '1', create: '1', update: '1' },
+        'hms-insurance': { read: '1', create: '1', update: '1' },
+      };
+    case 'pharmacist':
+      return {
+        ...grant(PHARMACY_STAFF_MODULES.filter((m) => m.key !== 'settings')),
+        'hms-rx': { read: '1', create: '0', update: '0' },
+        'hms-indents': { read: '1', create: '0', update: '1' },
+      };
+    default:
+      return {};
+  }
+}
 
 export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab }) {
   const qc = useQueryClient();
@@ -240,7 +326,13 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
   const [sEmail, setSEmail] = useState('');
   const [sPhone, setSPhone] = useState('');
   const [sPass, setSPass] = useState('');
+  const [sPreset, setSPreset] = useState('custom');
+  const [sDoctorId, setSDoctorId] = useState<number | ''>('');
   const [sVis, setSVis] = useState<Record<string, Record<string, string>>>({});
+
+  const staffList = staffQuery.data?.data ?? [];
+  const staffHmsDoctors = staffQuery.data?.hms_doctors ?? [];
+  const staffAppMode = staffQuery.data?.app_mode ?? (user?.business?.app_mode === 'hospital' ? 'hospital' : 'pharmacy');
 
   const saveStaffMut = useMutation({
     mutationFn: () => {
@@ -249,6 +341,8 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
         email: sEmail,
         phone: sPhone || undefined,
         ...(sPass ? { password: sPass } : {}),
+        staff_preset: sPreset,
+        hms_doctor_id: sDoctorId ? Number(sDoctorId) : null,
         visibility: sVis,
       };
       return editingStaffId ? updateStaff(editingStaffId, payload) : createStaff(payload);
@@ -323,6 +417,8 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
                   setSEmail('');
                   setSPhone('');
                   setSPass('');
+                  setSPreset('custom');
+                  setSDoctorId('');
                   setSVis({});
                   setStaffModal(true);
                 }}
@@ -797,26 +893,42 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
 
         {tab === 'staff' && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {(staffQuery.data ?? []).length === 0 ? (
+            {staffList.length === 0 ? (
               <p className="col-span-full rounded-2xl border bg-white py-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
                 No store staff accounts yet. Click &ldquo;Add Staff&rdquo; above.
               </p>
             ) : (
-              staffQuery.data?.map((st) => (
+              staffList.map((st) => {
+                const linkedDoc = st.hms_doctor_id
+                  ? staffHmsDoctors.find((d) => d.id === st.hms_doctor_id)
+                  : undefined;
+                return (
                 <div
                   key={st.id}
                   className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
                 >
                   <div>
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
-                        <Shield className="h-4 w-4" />
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
+                          <Shield className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-900 dark:text-white">{st.name}</p>
+                          <p className="text-xs text-slate-500">{st.email}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-bold text-slate-900 dark:text-white">{st.name}</p>
-                        <p className="text-xs text-slate-500">{st.email}</p>
-                      </div>
+                      {st.staff_preset && (
+                        <Badge tone={st.staff_preset === 'doctor' ? 'sky' : st.staff_preset === 'full' ? 'emerald' : 'slate'}>
+                          {STAFF_PRESET_LABELS[st.staff_preset] ?? st.staff_preset}
+                        </Badge>
+                      )}
                     </div>
+                    {linkedDoc && (
+                      <p className="mt-2.5 rounded-lg bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+                        Linked Doctor: {linkedDoc.name}
+                      </p>
+                    )}
                   </div>
                   <div className="mt-4 flex justify-end gap-1.5 border-t pt-3 dark:border-slate-800">
                     <Button
@@ -828,6 +940,8 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
                         setSEmail(st.email);
                         setSPhone(st.phone ?? '');
                         setSPass('');
+                        setSPreset(st.staff_preset ?? 'custom');
+                        setSDoctorId(st.hms_doctor_id ?? '');
                         setSVis(st.visibility ?? {});
                         setStaffModal(true);
                       }}
@@ -844,7 +958,8 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
                     </Button>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
@@ -960,29 +1075,119 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
             />
           </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Module Permissions
-            </p>
-            <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-              {STAFF_MODULES.map((m) => (
-                <div key={m.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs dark:border-slate-800">
-                  <span className="font-semibold">{m.label}</span>
-                  <div className="flex flex-wrap gap-3">
-                    {m.actions.map((act) => (
-                      <label key={act} className="inline-flex items-center gap-1 capitalize cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={sVis[m.key]?.[act] === '1'}
-                          onChange={() => toggleVis(m.key, act)}
-                          className="rounded border-slate-300 text-teal-600"
-                        />
-                        {act}
-                      </label>
-                    ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Role Preset (1-Click)
+              </label>
+              <select
+                value={sPreset}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setSPreset(next);
+                  if (next !== 'custom') {
+                    setSVis(buildPresetVisibility(next));
+                  }
+                  if (next !== 'doctor' && next !== 'custom') {
+                    setSDoctorId('');
+                  }
+                }}
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+              >
+                <option value="custom">Custom Permissions</option>
+                <option value="full">Full Access (Pharmacy + HMS)</option>
+                {staffAppMode === 'hospital' && (
+                  <>
+                    <option value="front_office">Front Office / Reception</option>
+                    <option value="doctor">Doctor</option>
+                    <option value="nurse">Nurse / Ward Staff</option>
+                    <option value="lab_tech">Lab Technician</option>
+                    <option value="billing_tpa">Billing / TPA Desk</option>
+                  </>
+                )}
+                <option value="pharmacist">Pharmacist</option>
+              </select>
+            </div>
+            {staffAppMode === 'hospital' && (sPreset === 'doctor' || sPreset === 'custom') && (
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Link Doctor Account
+                </label>
+                <select
+                  value={sDoctorId}
+                  onChange={(e) => setSDoctorId(e.target.value ? Number(e.target.value) : '')}
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+                >
+                  <option value="">Not linked to a doctor</option>
+                  {staffHmsDoctors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} {d.specialization ? `(${d.specialization})` : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-slate-500">
+                  Defaults OPD Queue &amp; e-Rx to this doctor&apos;s patients.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Pharmacy Modules
+                </p>
+                {PHARMACY_STAFF_MODULES.map((m) => (
+                  <div key={m.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs dark:border-slate-800">
+                    <span className="font-semibold">{m.label}</span>
+                    <div className="flex flex-wrap gap-3">
+                      {m.actions.map((act) => (
+                        <label key={act} className="inline-flex items-center gap-1 capitalize cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sVis[m.key]?.[act] === '1'}
+                            onChange={() => {
+                              setSPreset('custom');
+                              toggleVis(m.key, act);
+                            }}
+                            className="rounded border-slate-300 text-teal-600"
+                          />
+                          {act}
+                        </label>
+                      ))}
+                    </div>
                   </div>
+                ))}
+              </div>
+              {staffAppMode === 'hospital' && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-400">
+                    Hospital (HMS) Modules
+                  </p>
+                  {HMS_STAFF_MODULES.map((m) => (
+                    <div key={m.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200/70 bg-teal-50/30 p-2.5 text-xs dark:border-teal-900/50 dark:bg-teal-950/20">
+                      <span className="font-semibold">{m.label}</span>
+                      <div className="flex flex-wrap gap-3">
+                        {m.actions.map((act) => (
+                          <label key={act} className="inline-flex items-center gap-1 capitalize cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sVis[m.key]?.[act] === '1'}
+                              onChange={() => {
+                                setSPreset('custom');
+                                toggleVis(m.key, act);
+                              }}
+                              className="rounded border-slate-300 text-teal-600"
+                            />
+                            {act}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
           </div>
 

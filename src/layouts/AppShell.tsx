@@ -2,16 +2,21 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Link, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
+  BedDouble,
   Bell,
   Boxes,
   Building2,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   CreditCard,
   FileBarChart2,
+  FlaskConical,
   FolderTree,
   Globe,
   HelpCircle,
+  Hospital,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -19,13 +24,17 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Pill,
   Receipt,
   Search,
   Settings,
   Shield,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
+  Stethoscope,
   User,
+  UserCheck,
   Users,
   Wallet,
   X,
@@ -34,13 +43,14 @@ import {
 } from 'lucide-react';
 import { BrandLogo, ThemeToggle } from '@/components/ui/Brand';
 import { adminKeys, fetchNotifications, readAllNotifications } from '@/features/admin/api';
-import { useAuth } from '@/features/auth/useAuth';
 import {
   bizKeys,
   fetchBusinessNotifications,
   fetchProducts,
   readAllBusinessNotifications,
+  switchBranch,
 } from '@/features/business/api';
+import { authKeys, useAuth } from '@/features/auth/useAuth';
 
 export interface NavItem {
   label: string;
@@ -95,24 +105,6 @@ export const ADMIN_NAV: NavItem[] = [
 
 export const BUSINESS_NAV: NavItem[] = [
   { label: 'Store Dashboard', to: '/business', icon: LayoutDashboard, moduleKey: 'dashboard' },
-  {
-    label: 'Hospital (HMS)',
-    to: '/business/hms/patients',
-    icon: Building2,
-    mode: 'hospital',
-    children: [
-      { label: 'Patients (UHID)', to: '/business/hms/patients', mode: 'hospital' },
-      { label: 'OPD Queue & Vitals', to: '/business/hms/opd', mode: 'hospital' },
-      { label: 'e-Prescriptions', to: '/business/hms/prescriptions', mode: 'hospital' },
-      { label: 'IPD & Beds Board', to: '/business/hms/ipd', mode: 'hospital' },
-      { label: 'Ward Indents & Returns', to: '/business/hms/indents', mode: 'hospital' },
-      { label: 'Lab & Diagnostics', to: '/business/hms/lab', mode: 'hospital' },
-      { label: 'IPD Discharge Billing', to: '/business/hms/billing', mode: 'hospital' },
-      { label: 'Insurance / TPA', to: '/business/hms/insurance', mode: 'hospital' },
-      { label: 'Doctors', to: '/business/hms/doctors', mode: 'hospital' },
-      { label: 'Departments', to: '/business/hms/departments', mode: 'hospital' },
-    ],
-  },
   { label: 'Sale Bill', to: '/business/pos', icon: ShoppingCart, moduleKey: 'sales' },
   {
     label: 'Sales List',
@@ -206,8 +198,86 @@ export const BUSINESS_NAV: NavItem[] = [
       { label: 'Payment Types', to: '/business/settings/payment-types', moduleKey: 'settings' },
       { label: 'Taxes', to: '/business/settings/taxes', moduleKey: 'settings' },
       { label: 'Staff & Permissions', to: '/business/settings/staff', moduleKey: 'settings' },
+      { label: 'My Branches', to: '/business/settings/branches', moduleKey: 'settings' },
       { label: 'Plans & Billing', to: '/business/settings/subscriptions', moduleKey: 'settings' },
       { label: 'My Profile', to: '/business/settings/profile', moduleKey: 'settings' },
+    ],
+  },
+];
+
+export const HMS_NAV: NavItem[] = [
+  {
+    label: 'Hospital Dashboard',
+    to: '/business/hms',
+    icon: Activity,
+    moduleKey: 'hms-dashboard',
+    mode: 'hospital',
+  },
+  {
+    label: 'Front Office',
+    to: '/business/hms/patients',
+    icon: UserCheck,
+    mode: 'hospital',
+    children: [
+      { label: 'Register Patient', to: '/business/hms/patients', moduleKey: 'hms-patients', mode: 'hospital' },
+      { label: 'Book Appointment', to: '/business/hms/appointments', moduleKey: 'hms-opd', mode: 'hospital' },
+      { label: 'Visitor Passes', to: '/business/hms/visitors', moduleKey: 'hms-visitors', mode: 'hospital' },
+      { label: 'Call & Complaint Log', to: '/business/hms/helpdesk', moduleKey: 'hms-helpdesk', mode: 'hospital' },
+    ],
+  },
+  {
+    label: 'Doctor Desk',
+    to: '/business/hms/opd',
+    icon: Stethoscope,
+    mode: 'hospital',
+    children: [
+      { label: 'OPD Queue & Vitals', to: '/business/hms/opd', moduleKey: 'hms-opd', mode: 'hospital' },
+      { label: 'e-Prescriptions', to: '/business/hms/prescriptions', moduleKey: 'hms-rx', mode: 'hospital' },
+    ],
+  },
+  {
+    label: 'Nursing & IPD',
+    to: '/business/hms/ipd',
+    icon: BedDouble,
+    mode: 'hospital',
+    children: [
+      { label: 'IPD & Beds Board', to: '/business/hms/ipd', moduleKey: 'hms-ipd', mode: 'hospital' },
+      { label: 'Ward Indents & Returns', to: '/business/hms/indents', moduleKey: 'hms-indents', mode: 'hospital' },
+    ],
+  },
+  {
+    label: 'Housekeeping',
+    to: '/business/hms/housekeeping',
+    icon: Sparkles,
+    moduleKey: 'hms-housekeeping',
+    mode: 'hospital',
+  },
+  {
+    label: 'Diagnostics (Lab)',
+    to: '/business/hms/lab',
+    icon: FlaskConical,
+    moduleKey: 'hms-lab',
+    mode: 'hospital',
+  },
+  {
+    label: 'Billing & TPA',
+    to: '/business/hms/billing',
+    icon: ClipboardList,
+    mode: 'hospital',
+    children: [
+      { label: 'IPD Discharge Billing', to: '/business/hms/billing', moduleKey: 'hms-billing', mode: 'hospital' },
+      { label: 'Insurance / TPA', to: '/business/hms/insurance', moduleKey: 'hms-insurance', mode: 'hospital' },
+    ],
+  },
+  {
+    label: 'Hospital Setup',
+    to: '/business/hms/doctors',
+    icon: Settings,
+    moduleKey: 'hms-setup',
+    mode: 'hospital',
+    children: [
+      { label: 'Doctors', to: '/business/hms/doctors', moduleKey: 'hms-setup', mode: 'hospital' },
+      { label: 'Departments', to: '/business/hms/departments', moduleKey: 'hms-setup', mode: 'hospital' },
     ],
   },
 ];
@@ -232,16 +302,67 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
   const dashboardDate = searchParams?.date || new Date().toISOString().slice(0, 10);
   const qc = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { user, isAdmin, canAccessBusiness, logout, isLoggingOut } = useAuth();
+  const { user, isAdmin, canAccessBusiness, canAccessWorkspace, logout, isLoggingOut } = useAuth();
   const isHospitalMode = user?.business?.app_mode === 'hospital';
-  const visibleNavItems = navItems.filter((item) => {
-    if (item.mode === 'hospital' && !isHospitalMode) return false;
-    return !item.moduleKey || canAccessBusiness(item.moduleKey, 'read');
-  });
+  const canPharmacy = canAccessWorkspace('pharmacy');
+  const canHms = canAccessWorkspace('hms');
+  const showWorkspaceSwitcher = !isAdmin && isHospitalMode && canPharmacy && canHms;
+  const activeWorkspace: 'pharmacy' | 'hms' = !isAdmin && isHospitalMode
+    ? pathname.startsWith('/business/hms')
+      ? 'hms'
+      : !canPharmacy && canHms
+      ? 'hms'
+      : 'pharmacy'
+    : 'pharmacy';
+
+  const effectiveNavItems = !isAdmin && activeWorkspace === 'hms' ? HMS_NAV : navItems;
+
+  const visibleNavItems = effectiveNavItems
+    .map((item) => {
+      if (item.mode === 'hospital' && !isHospitalMode) return null;
+      const visibleChildren = item.children?.filter(
+        (c) =>
+          (c.mode !== 'hospital' || isHospitalMode) &&
+          (!c.moduleKey || canAccessBusiness(c.moduleKey, 'read')),
+      );
+      if (item.children && item.children.length > 0) {
+        if (!visibleChildren || visibleChildren.length === 0) return null;
+        return { ...item, children: visibleChildren };
+      }
+      if (item.moduleKey && !canAccessBusiness(item.moduleKey, 'read')) return null;
+      return item;
+    })
+    .filter((item): item is NavItem => item !== null);
+
+  const firstAccessibleHmsRoute = () => {
+    for (const item of HMS_NAV) {
+      if (item.children?.length) {
+        const hit = item.children.find((c) => !c.moduleKey || canAccessBusiness(c.moduleKey, 'read'));
+        if (hit) return hit.to;
+      } else if (!item.moduleKey || canAccessBusiness(item.moduleKey, 'read')) {
+        return item.to;
+      }
+    }
+    return '/business/hms';
+  };
+
+  const firstAccessiblePharmacyRoute = () => {
+    for (const item of BUSINESS_NAV) {
+      if (item.children?.length) {
+        const hit = item.children.find((c) => !c.moduleKey || canAccessBusiness(c.moduleKey, 'read'));
+        if (hit) return hit.to;
+      } else if (!item.moduleKey || canAccessBusiness(item.moduleKey, 'read')) {
+        return item.to;
+      }
+    }
+    return '/business';
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [branchOpen, setBranchOpen] = useState(false);
+  const [switchingBranch, setSwitchingBranch] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
@@ -350,6 +471,43 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
           )}
         </div>
 
+        {showWorkspaceSwitcher && (isMobile || !collapsed) && (
+          <div className="shrink-0 border-b border-slate-200/80 px-3 py-2.5 dark:border-slate-800">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  navigate({ to: firstAccessiblePharmacyRoute() });
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  activeWorkspace === 'pharmacy'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                <Pill className="h-3.5 w-3.5 shrink-0" />
+                <span>Pharmacy</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  navigate({ to: firstAccessibleHmsRoute() });
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  activeWorkspace === 'hms'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                <Hospital className="h-3.5 w-3.5 shrink-0" />
+                <span>Hospital</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         <nav
           ref={isMobile ? undefined : navRef}
           onScroll={(e) => {
@@ -375,7 +533,7 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
               visibleChildren?.some((c) => pathname === c.to),
             );
             const isActive =
-              item.to === '/admin' || item.to === '/business' || hasChildren
+              item.to === '/admin' || item.to === '/business' || item.to === '/business/hms' || hasChildren
                 ? pathname === item.to || childActive
                 : pathname.startsWith(item.to);
             const isOpen = openGroups[item.label] ?? childActive;
@@ -546,6 +704,90 @@ export function AppShell({ title: _title, navItems, defaultCollapsed = false, ch
             </div>
 
             <div className="relative flex items-center gap-2.5">
+              {!isAdmin && (user?.branches_count ?? 0) >= 2 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={switchingBranch}
+                    onClick={() => {
+                      setBranchOpen((o) => !o);
+                      setNotifOpen(false);
+                      setProfileOpen(false);
+                    }}
+                    className="inline-flex h-9 max-w-[200px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer"
+                    title="Switch Hospital / Store"
+                  >
+                    {user?.business?.app_mode === 'hospital' ? (
+                      <Hospital className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                    ) : (
+                      <Pill className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                    )}
+                    <span className="truncate">{user?.business?.companyName || 'Select Branch'}</span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  </button>
+
+                  {branchOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setBranchOpen(false)} />
+                      <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                        <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Switch Branch / Store
+                        </p>
+                        <div className="mt-1 max-h-60 space-y-1 overflow-y-auto">
+                          {(user?.branches ?? []).map((br) => {
+                            const active = br.id === user?.business_id;
+                            return (
+                              <button
+                                key={br.id}
+                                type="button"
+                                disabled={active || switchingBranch}
+                                onClick={async () => {
+                                  setSwitchingBranch(true);
+                                  setBranchOpen(false);
+                                  try {
+                                    await switchBranch(br.id);
+                                    qc.clear();
+                                    await qc.invalidateQueries({ queryKey: authKeys.me });
+                                    await navigate({ to: br.app_mode === 'hospital' ? '/business/hms' : '/business' });
+                                  } finally {
+                                    setSwitchingBranch(false);
+                                  }
+                                }}
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                                  active
+                                    ? 'bg-teal-600 font-semibold text-white'
+                                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                <span className="flex min-w-0 items-center gap-2">
+                                  {br.app_mode === 'hospital' ? (
+                                    <Hospital className="h-3.5 w-3.5 shrink-0" />
+                                  ) : (
+                                    <Pill className="h-3.5 w-3.5 shrink-0" />
+                                  )}
+                                  <span className="truncate">{br.companyName}</span>
+                                </span>
+                                <span className={`shrink-0 text-[10px] uppercase ${active ? 'text-teal-100' : 'text-slate-400'}`}>
+                                  {br.app_mode === 'hospital' ? 'HMS' : 'Store'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {user?.role === 'shop-owner' && (
+                          <Link
+                            to="/business/settings/branches"
+                            onClick={() => setBranchOpen(false)}
+                            className="mt-1.5 block rounded-xl border-t border-slate-100 px-2.5 py-2 text-center text-xs font-semibold text-teal-600 hover:bg-teal-50 dark:border-slate-800 dark:text-teal-400 dark:hover:bg-teal-950/30"
+                          >
+                            + Manage / Add Branch
+                          </Link>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
               {!isAdmin &&
                 (pathname === '/business' ||
                   pathname === '/business/' ||

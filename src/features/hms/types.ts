@@ -78,6 +78,7 @@ export interface HmsAppointment {
   status: 'waiting' | 'in_consultation' | 'completed' | 'cancelled' | string;
   chief_complaint: string | null;
   vitals: HmsVitals | null;
+  cancel_reason?: string | null;
   notes: string | null;
   patient?: { id: number; uhid: string; name: string; phone: string | null; gender: string; age: number | null; blood_group?: string | null; allergies?: string | null } | null;
   doctor?: { id: number; name: string; specialization: string | null; reg_no: string | null; department_id?: number | null } | null;
@@ -136,6 +137,13 @@ export interface HmsIpdAdmission {
   admission_reason: string | null;
   diagnosis: string | null;
   advance_amount: number;
+  checklist_json?: {
+    id_proof?: boolean;
+    consent_signed?: boolean;
+    attendant_phone?: boolean;
+    advance_paid?: boolean;
+  } | null;
+  insurance_status?: 'none' | 'pending' | 'verified' | 'rejected' | string;
   status: 'admitted' | 'discharged' | string;
   discharge_summary: string | null;
   patient?: { id: number; uhid: string; name: string; phone?: string | null; gender: string; age: number | null; blood_group?: string | null; allergies?: string | null; insurance_provider?: string | null; insurance_policy_no?: string | null } | null;
@@ -298,4 +306,87 @@ export interface HmsDischargeBill {
   billed_at: string;
   patient?: { id: number; uhid: string; name: string; gender?: string; age?: number | null; phone?: string | null } | null;
   admission?: { id: number; admission_no: string; admitted_at?: string; discharged_at?: string | null } | null;
+}
+
+export interface HmsDashboardData {
+  kpis: {
+    total_patients: number;
+    patients_today: number;
+    active_doctors: number;
+    opd_total_today: number;
+    opd_waiting: number;
+    opd_in_consult: number;
+    opd_completed: number;
+    opd_fees_today: number;
+    active_ipd: number;
+    discharged_today: number;
+    total_beds: number;
+    available_beds: number;
+    occupied_beds: number;
+    maintenance_beds: number;
+    occupancy_pct: number;
+    pending_indents: number;
+    lab_pending: number;
+    lab_abnormal: number;
+    hk_pending: number;
+    hk_in_progress: number;
+    hk_completed_today: number;
+    visitors_inside?: number;
+    visitors_today?: number;
+    open_complaints?: number;
+    urgent_open_logs?: number;
+  };
+  trend: { date: string; opd: number }[];
+  recent_admissions: HmsIpdAdmission[];
+  today_queue: HmsAppointment[];
+  urgent_logs?: HmsFrontdeskLog[];
+}
+
+export interface HmsHousekeepingTask {
+  id: number;
+  ward_id: number | null;
+  bed_id: number | null;
+  area_name: string;
+  task_type: 'cleaning' | 'sanitization' | 'linen' | 'waste' | 'maintenance' | string;
+  priority: 'routine' | 'urgent' | string;
+  assigned_to: string | null;
+  status: 'pending' | 'in_progress' | 'completed' | string;
+  notes: string | null;
+  completed_at: string | null;
+  created_at?: string;
+  ward?: { id: number; name: string } | null;
+  bed?: { id: number; bed_no: string } | null;
+}
+
+export interface HmsVisitorPass {
+  id: number;
+  pass_no: string;
+  patient_id: number | null;
+  bed_id: number | null;
+  visitor_name: string;
+  phone: string | null;
+  relation: string | null;
+  purpose: string;
+  in_time: string;
+  out_time: string | null;
+  status: 'inside' | 'left' | string;
+  notes: string | null;
+  patient?: { id: number; uhid: string; name: string } | null;
+  bed?: { id: number; bed_no: string; ward?: { id: number; name: string } | null } | null;
+  issuer?: { id: number; name: string } | null;
+}
+
+export interface HmsFrontdeskLog {
+  id: number;
+  log_type: 'call' | 'message' | 'complaint' | string;
+  name: string;
+  phone: string | null;
+  assigned_to: string | null;
+  subject: string;
+  notes: string | null;
+  priority: 'normal' | 'urgent' | string;
+  status: 'open' | 'done' | string;
+  resolved_at: string | null;
+  created_at?: string;
+  logger?: { id: number; name: string } | null;
 }

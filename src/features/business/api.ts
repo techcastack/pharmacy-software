@@ -57,6 +57,7 @@ export const bizKeys = {
   refills: (params: { page: number; search: string; bucket: string }) =>
     ['business', 'refills', params] as const,
   staff: ['business', 'staff'] as const,
+  branches: ['business', 'branches'] as const,
   paymentTypes: ['business', 'payment-types'] as const,
   taxes: ['business', 'taxes'] as const,
   settings: ['business', 'settings'] as const,
@@ -68,6 +69,87 @@ export async function fetchBusinessDashboard(year: number) {
   const { data } = await api.get<BusinessDashboardResponse>('/spa/business/dashboard', {
     params: { year },
   });
+  return data;
+}
+
+// Multi-Branch / Multi-Store
+export interface BranchItem {
+  id: number;
+  companyName: string;
+  app_mode: 'pharmacy' | 'hospital';
+  address: string | null;
+  phoneNumber: string | null;
+  tax_no: string | null;
+  dl_number: string | null;
+  pictureUrl?: string | null;
+  role: string;
+  is_default: boolean;
+  is_active: boolean;
+}
+
+export async function fetchBranches() {
+  const { data } = await api.get<{
+    active_business_id: number;
+    data: BranchItem[];
+  }>('/spa/business/branches');
+  return data;
+}
+
+export async function createBranch(payload: {
+  companyName: string;
+  app_mode: 'pharmacy' | 'hospital';
+  phoneNumber?: string | null;
+  address?: string | null;
+  tax_no?: string | null;
+  dl_number?: string | null;
+}) {
+  const { data } = await api.post<{ message: string; data: BranchItem }>(
+    '/spa/business/branches',
+    payload,
+  );
+  return data;
+}
+
+export async function switchBranch(businessId: number) {
+  const { data } = await api.post<{
+    message: string;
+    active_business_id: number;
+    business: { id: number; companyName: string; app_mode: 'pharmacy' | 'hospital'; dl_number: string | null };
+  }>('/spa/business/branches/switch', { business_id: businessId });
+  return data;
+}
+
+export interface BranchOverviewData {
+  totals: {
+    total_branches: number;
+    hospital_count: number;
+    store_count: number;
+    sales_today: number;
+    sales_month: number;
+    stock_qty: number;
+    opd_today: number;
+    active_ipd: number;
+    total_beds: number;
+    occupied_beds: number;
+  };
+  branches: {
+    id: number;
+    companyName: string;
+    app_mode: 'pharmacy' | 'hospital';
+    is_active: boolean;
+    sales_today: number;
+    sales_month: number;
+    stock_qty: number;
+    opd_today: number;
+    active_ipd: number;
+    total_beds: number;
+    occupied_beds: number;
+    occupancy_pct: number;
+  }[];
+}
+
+export async function fetchBranchesOverview() {
+  const { data } = await api.get<BranchOverviewData>('/spa/business/branches/overview');
   return data;
 }
 
@@ -552,18 +634,24 @@ export async function deleteRefillReminder(id: number) {
 }
 
 // Store Settings
+export interface StaffMember {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  hms_doctor_id?: number | null;
+  staff_preset?: string | null;
+  visibility: Record<string, Record<string, string>> | null;
+  created_at: string;
+}
+
 export async function fetchStaff() {
   const { data } = await api.get<{
-    data: {
-      id: number;
-      name: string;
-      email: string;
-      phone: string | null;
-      visibility: Record<string, Record<string, string>> | null;
-      created_at: string;
-    }[];
+    data: StaffMember[];
+    hms_doctors?: { id: number; name: string; specialization: string | null }[];
+    app_mode?: 'pharmacy' | 'hospital';
   }>('/spa/business/staff');
-  return data.data;
+  return data;
 }
 
 export async function createStaff(payload: Record<string, unknown>) {

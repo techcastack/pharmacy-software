@@ -402,7 +402,7 @@ function HmsIndentsInner() {
 
 export function HmsIndentsPage() {
   return (
-    <HospitalModeGate>
+    <HospitalModeGate moduleKey="hms-indents">
       <HmsIndentsInner />
     </HospitalModeGate>
   );

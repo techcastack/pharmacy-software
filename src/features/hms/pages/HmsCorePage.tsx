@@ -606,8 +606,9 @@ function HmsCoreInner({ initialTab = 'patients' }: { initialTab?: Tab }) {
 }
 
 export function HmsCorePage({ initialTab = 'patients' }: { initialTab?: Tab }) {
+  const moduleKey = initialTab === 'patients' ? 'hms-patients' : 'hms-setup';
   return (
-    <HospitalModeGate>
+    <HospitalModeGate moduleKey={moduleKey}>
       <HmsCoreInner initialTab={initialTab} />
     </HospitalModeGate>
   );
