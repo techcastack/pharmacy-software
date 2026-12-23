@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   bizKeys,
   createPaymentType,
@@ -711,20 +712,15 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
                   id: 'status',
                   header: 'Status',
                   cell: ({ row }) => (
-                    <button
-                      type="button"
-                      onClick={() =>
+                    <StatusToggle
+                      checked={Boolean(row.original.status)}
+                      label={row.original.name}
+                      onChange={() =>
                         togglePaymentType(row.original.id).then(() =>
                           qc.invalidateQueries({ queryKey: bizKeys.paymentTypes }),
                         )
                       }
-                      className="cursor-pointer"
-                      title="Toggle Active / Inactive"
-                    >
-                      <Badge tone={row.original.status ? 'emerald' : 'slate'}>
-                        {row.original.status ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </button>
+                    />
                   ),
                 },
                 {
@@ -805,18 +801,13 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
                   cell: ({ row }) => {
                     const tx = row.original;
                     return (
-                      <button
-                        type="button"
-                        onClick={() =>
+                      <StatusToggle
+                        checked={Boolean(tx.status)}
+                        label={tx.name}
+                        onChange={() =>
                           toggleTax(tx.id).then(() => qc.invalidateQueries({ queryKey: bizKeys.taxes }))
                         }
-                        className="cursor-pointer"
-                        title="Toggle Active / Inactive"
-                      >
-                        <Badge tone={tx.status ? 'emerald' : 'slate'}>
-                          {tx.status ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </button>
+                      />
                     );
                   },
                 },

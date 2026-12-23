@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   adminKeys,
   createCategory,
@@ -110,15 +110,12 @@ export function CategoriesPage() {
       {
         header: 'Status',
         cell: ({ row }) => (
-          <button
-            type="button"
-            onClick={() => toggleMut.mutate(row.original.id)}
-            className="cursor-pointer"
-          >
-            <Badge tone={row.original.status ? 'emerald' : 'slate'}>
-              {row.original.status ? 'Active' : 'Inactive'}
-            </Badge>
-          </button>
+          <StatusToggle
+            checked={Boolean(row.original.status)}
+            disabled={toggleMut.isPending}
+            label={row.original.name}
+            onChange={() => toggleMut.mutate(row.original.id)}
+          />
         ),
       },
       {
@@ -203,15 +200,16 @@ export function CategoriesPage() {
               className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
-          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 dark:border-slate-800">
+            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              Active Category
+            </span>
+            <StatusToggle
               checked={status}
-              onChange={(e) => setStatus(e.target.checked)}
-              className="rounded border-slate-300 text-teal-600"
+              label="Active Category"
+              onChange={() => setStatus((prev) => !prev)}
             />
-            Active Category
-          </label>
+          </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   cmsKeys,
   deleteCmsBlog,
@@ -184,15 +185,14 @@ export function BlogsTab({
       {
         header: 'Status',
         cell: ({ row }) => (
-          <button
-            type="button"
-            onClick={() => toggleMut.mutate(row.original.id)}
-            className="cursor-pointer"
-          >
-            <Badge tone={row.original.status ? 'emerald' : 'slate'}>
-              {row.original.status ? 'Published' : 'Draft'}
-            </Badge>
-          </button>
+          <StatusToggle
+            checked={Boolean(row.original.status)}
+            disabled={toggleMut.isPending}
+            label={row.original.title}
+            activeText="Published"
+            inactiveText="Draft"
+            onChange={() => toggleMut.mutate(row.original.id)}
+          />
         ),
       },
       {
@@ -330,15 +330,14 @@ export function BlogsTab({
                   <p className="text-sm text-slate-600 dark:text-slate-300">{c.comment}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => toggleCommentMut.mutate(c.id)}
-                    className="cursor-pointer"
-                  >
-                    <Badge tone={c.status ? 'emerald' : 'amber'}>
-                      {c.status ? 'Approved' : 'Hidden'}
-                    </Badge>
-                  </button>
+                  <StatusToggle
+                    checked={Boolean(c.status)}
+                    disabled={toggleCommentMut.isPending}
+                    label={c.name}
+                    activeText="Approved"
+                    inactiveText="Hidden"
+                    onChange={() => toggleCommentMut.mutate(c.id)}
+                  />
                   <Button
                     size="sm"
                     variant="danger"

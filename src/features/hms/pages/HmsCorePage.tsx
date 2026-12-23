@@ -8,6 +8,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   deleteHmsDepartment,
   deleteHmsDoctor,
@@ -381,15 +382,12 @@ function HmsCoreInner({ initialTab = 'patients' }: { initialTab?: Tab }) {
               {
                 header: 'Status',
                 cell: ({ row }) => (
-                  <button
-                    type="button"
-                    onClick={() => toggleDocMut.mutate(row.original.id)}
-                    className="inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Badge tone={row.original.status ? 'emerald' : 'slate'}>
-                      {row.original.status ? 'Active' : 'Inactive'}
-                    </Badge>
-                  </button>
+                  <StatusToggle
+                    checked={Boolean(row.original.status)}
+                    disabled={toggleDocMut.isPending}
+                    label={row.original.name}
+                    onChange={() => toggleDocMut.mutate(row.original.id)}
+                  />
                 ),
               },
               {
@@ -446,9 +444,12 @@ function HmsCoreInner({ initialTab = 'patients' }: { initialTab?: Tab }) {
               {
                 header: 'Status',
                 cell: ({ row }) => (
-                  <button type="button" onClick={() => toggleDeptMut.mutate(row.original.id)} className="cursor-pointer">
-                    <Badge tone={row.original.status ? 'emerald' : 'slate'}>{row.original.status ? 'Active' : 'Inactive'}</Badge>
-                  </button>
+                  <StatusToggle
+                    checked={Boolean(row.original.status)}
+                    disabled={toggleDeptMut.isPending}
+                    label={row.original.name}
+                    onChange={() => toggleDeptMut.mutate(row.original.id)}
+                  />
                 ),
               },
               {

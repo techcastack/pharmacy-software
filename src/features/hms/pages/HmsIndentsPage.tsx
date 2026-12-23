@@ -323,7 +323,7 @@ function HmsIndentsInner() {
                   <option value="">Select Medicine...</option>
                   {(metaQuery.data?.products ?? []).map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.productName} (Stock: {p.stocks_sum_product_stock ?? 0})
+                      {p.productName} (Stock: {parseFloat(Number(p.stocks_sum_product_stock ?? 0).toFixed(2))})
                     </option>
                   ))}
                 </select>

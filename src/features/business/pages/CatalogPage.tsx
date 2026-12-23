@@ -10,6 +10,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   addProductStock,
   bizKeys,
@@ -640,27 +641,12 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
         cell: ({ row }) => {
           const active = Boolean(row.original.status);
           return (
-            <button
-              type="button"
-              onClick={() => toggleAttrMut.mutate(Number(row.original.id))}
-              title={active ? 'Click to deactivate' : 'Click to activate'}
-              className="inline-flex items-center gap-2 cursor-pointer"
-            >
-              <span
-                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                  active ? 'bg-teal-600' : 'bg-slate-300 dark:bg-slate-700'
-                }`}
-              >
-                <span
-                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                    active ? 'translate-x-4' : 'translate-x-1'
-                  }`}
-                />
-              </span>
-              <Badge tone={active ? 'emerald' : 'slate'}>
-                {active ? 'Active' : 'Inactive'}
-              </Badge>
-            </button>
+            <StatusToggle
+              checked={active}
+              disabled={toggleAttrMut.isPending}
+              label={String(row.original[activeAttrCfg.nameKey] ?? 'Item')}
+              onChange={() => toggleAttrMut.mutate(Number(row.original.id))}
+            />
           );
         },
       },
@@ -1337,7 +1323,7 @@ export function CatalogPage({ initialTab = 'products' }: { initialTab?: Tab }) {
               <div>
                 <p className="text-base font-bold text-slate-900 dark:text-white">{viewProd.productName}</p>
                 <p className="text-xs text-slate-500">
-                  Category: {viewProd.category?.categoryName ?? '-'} &bull; Stock: {viewProd.stocks_sum_product_stock ?? 0}
+                  Category: {viewProd.category?.categoryName ?? '-'} &bull; Stock: {parseFloat(Number(viewProd.stocks_sum_product_stock ?? 0).toFixed(2))}
                 </p>
               </div>
             </div>

@@ -2,10 +2,10 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Eye, Plus, Trash2 } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
+import { StatusToggle } from '@/components/ui/StatusToggle';
 import {
   cmsKeys,
   deleteCmsInterface,
@@ -86,15 +86,14 @@ export function InterfacesTab({
                 {img && <img src={img} alt="App interface" className="h-full w-full object-cover" />}
               </div>
               <div className="flex items-center justify-between p-3">
-                <button
-                  type="button"
-                  onClick={() => toggleMut.mutate(item.id)}
-                  className="cursor-pointer"
-                >
-                  <Badge tone={item.status ? 'emerald' : 'slate'}>
-                    {item.status ? 'Visible' : 'Hidden'}
-                  </Badge>
-                </button>
+                <StatusToggle
+                  checked={Boolean(item.status)}
+                  disabled={toggleMut.isPending}
+                  label="App interface"
+                  activeText="Visible"
+                  inactiveText="Hidden"
+                  onChange={() => toggleMut.mutate(item.id)}
+                />
                 <Button
                   size="sm"
                   variant="danger"
