@@ -1333,7 +1333,7 @@ export function PosSalesPage({ initialTab = 'pos' }: { initialTab?: Tab }) {
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 dark:border-slate-800 min-[400px]:grid-cols-3">
                 <Button
                   type="button"
                   variant="secondary"

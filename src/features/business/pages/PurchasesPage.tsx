@@ -1234,7 +1234,7 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 dark:border-slate-800 min-[400px]:grid-cols-3">
                 <Button
                   type="button"
                   variant="secondary"
@@ -1961,8 +1961,8 @@ export function PurchasesPage({ initialTab = 'list' }: { initialTab?: Tab }) {
                 </div>
               </div>
 
-              <div className="border-t border-dashed border-slate-300 pt-2 dark:border-slate-700">
-                <table className="w-full border-collapse text-left text-[11px]">
+              <div className="overflow-x-auto border-t border-dashed border-slate-300 pt-2 dark:border-slate-700">
+                <table className="w-full min-w-[360px] border-collapse text-left text-[11px]">
                   <thead>
                     <tr className="border-b border-dashed border-slate-300 font-bold dark:border-slate-700">
                       <th className="py-1">SL</th>

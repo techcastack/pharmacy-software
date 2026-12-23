@@ -57,11 +57,17 @@
     --font-display: "DM Sans", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   }
 
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #f1f5f9;
     color: #0f172a;
     transition: background-color 0.2s ease, color 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .dark body {
