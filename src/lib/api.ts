@@ -48,7 +48,13 @@ interface LaravelErrorBody {
 
 export function assetUrl(path?: string | null): string | null {
   if (!path) return null;
-  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('/')) {
+  if (
+    path.startsWith('http://') ||
+    path.startsWith('https://') ||
+    path.startsWith('data:') ||
+    path.startsWith('blob:') ||
+    path.startsWith('/')
+  ) {
     return path;
   }
   const apiBase = import.meta.env.VITE_API_BASE_URL || '';

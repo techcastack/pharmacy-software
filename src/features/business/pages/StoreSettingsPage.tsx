@@ -34,7 +34,7 @@ import {
 } from '@/features/business/api';
 import { authKeys, useAuth } from '@/features/auth/useAuth';
 import { AppShell, BUSINESS_NAV } from '@/layouts/AppShell';
-import { extractApiError } from '@/lib/api';
+import { assetUrl, extractApiError } from '@/lib/api';
 import { applyThemeColor, getSavedThemeColor, THEME_PALETTES } from '@/lib/themeColor';
 import { useSiteConfig } from '@/lib/siteConfig';
 
@@ -215,6 +215,7 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
   const [saleRoundingOption, setSaleRoundingOption] = useState('none');
   const [invoiceNote, setInvoiceNote] = useState('');
   const [invoiceLogoPreview, setInvoiceLogoPreview] = useState<string | null>(null);
+  const [invoiceLogoPayload, setInvoiceLogoPayload] = useState<string | undefined>(undefined);
   const [themeColor, setThemeColor] = useState<string>(() => getSavedThemeColor());
   const [invoiceSize, setInvoiceSize] = useState<'a4' | '3_inch_80mm'>('a4');
   const [prodFlags, setProdFlags] = useState<Record<string, boolean>>({});
@@ -242,16 +243,8 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
       const rawLogo = String(
         val.invoice_logo ?? bExtra.invoice_logo ?? bExtra.pictureUrl ?? '',
       ).trim();
-      if (rawLogo) {
-        if (rawLogo.startsWith('http') || rawLogo.startsWith('blob:') || rawLogo.startsWith('data:')) {
-          setInvoiceLogoPreview(rawLogo);
-        } else {
-          const baseUrl =
-            (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/api\/?$/, '') ||
-            'http://127.0.0.1:8000';
-          setInvoiceLogoPreview(`${baseUrl}/${rawLogo.replace(/^\/+/, '')}`);
-        }
-      }
+      setInvoiceLogoPreview(rawLogo ? assetUrl(rawLogo) : null);
+      setInvoiceLogoPayload(undefined);
       setInvoiceSize(settingsQuery.data.invoice_size ?? 'a4');
       const nextFlags: Record<string, boolean> = {};
       for (const f of PRODUCT_FIELD_FLAGS) {
@@ -275,11 +268,14 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
         email: email.trim() || null,
         sale_rounding_option: saleRoundingOption,
         invoice_note: invoiceNote.trim() || null,
+        ...(invoiceLogoPayload !== undefined ? { invoice_logo: invoiceLogoPayload } : {}),
       }),
     onSuccess: (res) => {
       setErr(null);
       setMsg(res.message);
       qc.invalidateQueries({ queryKey: bizKeys.settings });
+      qc.invalidateQueries({ queryKey: ['business', 'pos'] });
+      qc.invalidateQueries({ queryKey: ['business', 'sales'] });
       qc.invalidateQueries({ queryKey: authKeys.me });
     },
     onError: (e) => setErr(extractApiError(e)),
@@ -569,24 +565,66 @@ export function StoreSettingsPage({ initialTab = 'general' }: { initialTab?: Tab
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Invoice Logo
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Invoice Logo
+                  </label>
+                  {invoiceLogoPreview && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInvoiceLogoPreview(null);
+                        setInvoiceLogoPayload('');
+                      }}
+                      className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
                 <label className="flex h-[82px] cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 text-xs text-slate-500 hover:border-teal-500 dark:border-slate-700 dark:bg-slate-950/60">
                   {invoiceLogoPreview ? (
-                    <img src={invoiceLogoPreview} alt="Invoice Logo" className="h-14 w-14 rounded-lg object-contain" />
+                    <>
+                      <img src={invoiceLogoPreview} alt="Invoice Logo" className="h-14 max-w-[160px] rounded-lg object-contain" />
+                      <span className="text-[11px] font-medium text-teal-600 dark:text-teal-400">Click to change</span>
+                    </>
                   ) : (
-                    <span>Click to upload invoice logo</span>
+                    <span>Click to upload invoice logo (PNG / JPG / WebP)</span>
                   )}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        setInvoiceLogoPreview(URL.createObjectURL(file));
+                      e.target.value = '';
+                      if (!file) return;
+                      if (file.size > 5 * 1024 * 1024) {
+                        setErr('Logo image must be under 5 MB.');
+                        return;
                       }
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const img = new Image();
+                        img.onload = () => {
+                          const maxDim = 420;
+                          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                          const canvas = document.createElement('canvas');
+                          canvas.width = Math.max(1, Math.round(img.width * scale));
+                          canvas.height = Math.max(1, Math.round(img.height * scale));
+                          const ctx = canvas.getContext('2d');
+                          if (ctx) {
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            const dataUrl = canvas.toDataURL('image/png');
+                            setInvoiceLogoPreview(dataUrl);
+                            setInvoiceLogoPayload(dataUrl);
+                            setErr(null);
+                          }
+                        };
+                        img.onerror = () => setErr('Could not read the selected image file.');
+                        img.src = String(reader.result);
+                      };
+                      reader.readAsDataURL(file);
                     }}
                   />
                 </label>
