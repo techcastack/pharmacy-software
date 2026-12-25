@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import {
   createRootRouteWithContext,
   createRoute,
@@ -7,6 +8,7 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
+import { RouteError, RoutePending } from '@/components/ui/PageLoader';
 import { fetchMeApi } from '@/features/auth/api';
 import { authKeys, resolveBusinessHome } from '@/features/auth/useAuth';
 import { getAuthToken } from '@/lib/api';
@@ -48,7 +50,13 @@ async function requireGuest(queryClient: QueryClient) {
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: () => <Outlet />,
+  component: () => (
+    <Suspense fallback={<RoutePending />}>
+      <Outlet />
+    </Suspense>
+  ),
+  pendingComponent: RoutePending,
+  errorComponent: RouteError,
 });
 
 // Public Landing Routes (Module 2) — Code-split with lazyRouteComponent
@@ -774,6 +782,10 @@ export function createAppRouter(queryClient: QueryClient) {
     routeTree,
     context: { queryClient },
     defaultPreload: 'intent',
+    defaultPendingComponent: RoutePending,
+    defaultPendingMs: 0,
+    defaultPendingMinMs: 120,
+    defaultErrorComponent: RouteError,
   });
 }
 
