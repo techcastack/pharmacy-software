@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
-import { Printer, ShieldCheck } from 'lucide-react';
+import { useMemo } from 'react';
+import { Printer } from 'lucide-react';
+import QRCode from 'qrcode';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type {
@@ -78,44 +79,37 @@ function numberToIndianWords(num: number): string {
   return `${out} only`;
 }
 
-// Crisp compact deterministic QR-pattern SVG (for Patient ID / Bill No visual parity)
-function MiniQrSvg({ value, size = 44 }: { value: string; size?: number }) {
-  const n = 15;
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const inFinder = (r: number, c: number) =>
-    (r < 5 && c < 5) || (r < 5 && c >= n - 5) || (r >= n - 5 && c < 5);
-
-  const rects: ReactElement[] = [];
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      let dark = false;
-      if (inFinder(r, c)) {
-        const lr = r >= n - 5 ? r - (n - 5) : r;
-        const lc = c >= n - 5 ? c - (n - 5) : c;
-        dark = lr === 0 || lr === 4 || lc === 0 || lc === 4 || (lr === 2 && lc === 2);
-      } else {
-        const bit = ((hash ^ (r * 31 + c * 17)) * 2654435761) >>> 0;
-        dark = (bit & 1) === 1;
-      }
-      if (dark) {
-        rects.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0f172a" />);
+// Real standards-compliant scannable QR code (ISO/IEC 18004) rendered as crisp vector SVG
+function RealQrSvg({ value, size = 56 }: { value: string; size?: number }) {
+  const qr = useMemo(() => {
+    const safeValue = value?.trim() || 'NA';
+    const created = QRCode.create(safeValue, { errorCorrectionLevel: 'M' });
+    const count = created.modules.size;
+    const data = created.modules.data;
+    const margin = 2;
+    const parts: string[] = [];
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (data[r * count + c]) {
+          parts.push(`M${c + margin},${r + margin}h1v1h-1z`);
+        }
       }
     }
-  }
+    return { viewSize: count + margin * 2, path: parts.join('') };
+  }, [value]);
 
   return (
     <svg
       width={size}
       height={size}
-      viewBox={`0 0 ${n} ${n}`}
-      className="border border-slate-300 bg-white p-0.5"
-      aria-label={`QR ${value}`}
+      viewBox={`0 0 ${qr.viewSize} ${qr.viewSize}`}
+      shapeRendering="crispEdges"
+      className="block border border-slate-300 bg-white"
+      role="img"
+      aria-label={`QR code for ${value}`}
     >
-      {rects}
+      <rect width={qr.viewSize} height={qr.viewSize} fill="#ffffff" />
+      <path d={qr.path} fill="#0f172a" />
     </svg>
   );
 }
@@ -303,7 +297,7 @@ export function TaxInvoiceModal({
         <div className="overflow-x-auto [scrollbar-width:thin]">
           <div className="print-area mx-auto min-w-[820px] border border-slate-700 bg-white text-[11px] leading-snug text-slate-900">
             {/* 1. Header Banner */}
-            <div className="grid grid-cols-[150px_1fr_130px] items-center gap-3 px-4 py-3">
+            <div className="grid grid-cols-[150px_1fr_160px] items-center gap-3 px-4 py-3">
               <div className="flex items-center justify-start">
                 {logoSrc ? (
                   <img
@@ -331,10 +325,12 @@ export function TaxInvoiceModal({
                 </p>
               </div>
               <div className="flex flex-col items-end justify-center text-right">
-                <div className="flex flex-col items-center rounded-md border border-emerald-700/40 bg-emerald-50 px-2.5 py-1.5 text-emerald-800">
-                  <ShieldCheck className="h-5 w-5 text-emerald-700" />
-                  <span className="mt-0.5 text-[8px] font-extrabold uppercase tracking-wider">
-                    Quality Care
+                <div className="inline-flex flex-col items-center rounded border-2 border-slate-900 bg-white px-3 py-1.5 text-center">
+                  <span className="whitespace-nowrap text-[11px] font-extrabold uppercase leading-tight tracking-wider text-slate-900">
+                    Tax Invoice
+                  </span>
+                  <span className="mt-0.5 whitespace-nowrap text-[7px] font-bold uppercase leading-tight tracking-wide text-slate-600">
+                    Original for Recipient
                   </span>
                 </div>
               </div>
@@ -380,7 +376,7 @@ export function TaxInvoiceModal({
                   Patient ID: <span className="font-medium">{customerId}</span>
                 </p>
                 <div className="mt-1.5">
-                  <MiniQrSvg value={customerId} size={42} />
+                  <RealQrSvg value={customerId} size={56} />
                 </div>
               </div>
 
@@ -392,7 +388,10 @@ export function TaxInvoiceModal({
                   <span className="ml-1 font-bold">Time:</span> {timeStr}
                 </p>
                 <div className="mt-1.5">
-                  <MiniQrSvg value={sale.invoiceNumber} size={42} />
+                  <RealQrSvg
+                    value={`Bill: ${sale.invoiceNumber}\nDate: ${formatDateDMY(sale.saleDate)}\nAmount: INR ${fmt2(finalPayment)}\n${companyName}`}
+                    size={64}
+                  />
                 </div>
               </div>
             </div>
